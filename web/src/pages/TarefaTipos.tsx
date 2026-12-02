@@ -71,9 +71,9 @@ export function TarefaTipos() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Tipos</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Tipos</h1>
         <p className="text-gray-500">Gerencie os tipos de tarefas</p>
       </div>
 
@@ -116,7 +116,7 @@ export function TarefaTipos() {
             {tipos?.map((tipo) => (
               <div
                 key={tipo.id}
-                className="flex items-center justify-between py-4 -mx-5 px-5 hover:bg-gray-50"
+                className="flex items-center justify-between py-2.5 -mx-4 px-4 hover:bg-gray-50"
               >
                 <span className="font-medium text-gray-900">{tipo.descricao}</span>
                 <div className="flex gap-2">

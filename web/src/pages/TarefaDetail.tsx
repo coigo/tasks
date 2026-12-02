@@ -224,7 +224,7 @@ export function TarefaDetail() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link to="/tarefas">
@@ -233,7 +233,7 @@ export function TarefaDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="text-xl font-semibold text-gray-900">
               Tarefa #{tarefa?.numero}/{tarefa?.ano}
             </h1>
             {tarefa && (
@@ -259,7 +259,7 @@ export function TarefaDetail() {
       <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab}>
         <TabPanel isActive={activeTab === 'geral'}>
           {isEditing ? (
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <Card
                 title="Dados da tarefa"
                 action={
@@ -288,7 +288,7 @@ export function TarefaDetail() {
               action={
                 <div className="flex items-center gap-3">
                   <span
-                    className="px-3 py-1 rounded-full text-xs font-medium"
+                    className="px-2 py-0.5 rounded text-xs font-medium"
                     style={{
                       backgroundColor: `${CORES_SITUACAO[tarefa!.situacaoCor]?.bg || '#6B7280'}`,
                       color: CORES_SITUACAO[tarefa!.situacaoCor]?.text || '#374151',
@@ -354,7 +354,7 @@ export function TarefaDetail() {
 
         <TabPanel isActive={activeTab === 'arquivos'}>
           <Card title="Gerenciar anexos">
-            <div className="space-y-6">
+            <div className="space-y-4">
               <AnexosTemp
                 uploadUrl={`/tarefas/${tarefaId}/anexos/upload-temp`}
                 arquivos={arquivosTemp}
@@ -411,7 +411,7 @@ export function TarefaDetail() {
 
         <TabPanel isActive={activeTab === 'subtarefas'}>
           <Card title="Tarefas relacionadas">
-            <div className="space-y-6">
+            <div className="space-y-4">
               {!mostrarFormSubtarefa && (
                 <Button size="sm" onClick={() => setMostrarFormSubtarefa(true)}>
                   <Plus size={18} />
@@ -464,7 +464,7 @@ export function TarefaDetail() {
                         </p>
                       </div>
                       <span
-                        className="px-2 py-0.5 rounded-full text-xs font-medium"
+                        className="px-2 py-0.5 rounded text-xs font-medium"
                         style={{
                           backgroundColor: `${CORES_SITUACAO[subtarefa.situacaoCor]?.bg || '#6B7280'}`,
                           color: CORES_SITUACAO[subtarefa.situacaoCor]?.text || '#374151',

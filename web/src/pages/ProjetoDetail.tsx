@@ -119,7 +119,7 @@ export function ProjetoDetail() {
 
   if (!projeto) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Link to="/projetos">
           <Button variant="ghost">
             <ArrowLeft size={18} />
@@ -132,7 +132,7 @@ export function ProjetoDetail() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link to="/projetos">
@@ -141,7 +141,7 @@ export function ProjetoDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">{projeto.nome}</h1>
+            <h1 className="text-xl font-semibold text-gray-900">{projeto.nome}</h1>
             <p className="text-gray-500">Tarefas do projeto</p>
           </div>
         </div>

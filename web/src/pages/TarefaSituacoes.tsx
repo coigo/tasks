@@ -40,11 +40,14 @@ export function TarefaSituacoes() {
     handleSubmit,
     reset,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { encerra_tarefa: false },
+    defaultValues: { encerra_tarefa: false, cor: 'gray' },
   });
+
+  const corSelecionada = watch('cor');
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -82,9 +85,9 @@ export function TarefaSituacoes() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Situações</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Situações</h1>
         <p className="text-gray-500">
           Gerencie as situações das tarefas.{' '}
           <Link to="/configuracao-fila" className="text-primary hover:underline">
@@ -117,8 +120,10 @@ export function TarefaSituacoes() {
                   key={opcao.value}
                   type="button"
                   onClick={() => setValue('cor', opcao.value)}
-                  className={`w-8 h-8 rounded-full border-2 transition-all ${
-                    opcao.value === 'gray' ? 'border-gray-400' : 'border-transparent'
+                  className={`w-7 h-7 rounded-full border-2 transition-all ${
+                    corSelecionada === opcao.value
+                      ? 'border-white ring-2 ring-gray-700'
+                      : 'border-transparent'
                   }`}
                   style={{ backgroundColor: opcao.bg }}
                   title={opcao.label}
@@ -157,16 +162,16 @@ export function TarefaSituacoes() {
             {situacoes?.map((situacao) => (
               <div
                 key={situacao.id}
-                className="flex items-center justify-between py-4 -mx-5 px-5 hover:bg-gray-50"
+                className="flex items-center justify-between py-2.5 -mx-4 px-4 hover:bg-gray-50"
               >
                 <div className="flex items-center gap-3">
                   <span
-                    className="w-4 h-4 rounded-full flex-shrink-0"
+                    className="w-3 h-3 rounded-full flex-shrink-0"
                     style={{ backgroundColor: CORES_SITUACAO[situacao.cor]?.bg || '#6B7280' }}
                   />
                   <span className="font-medium text-gray-900">{situacao.descricao}</span>
                   {situacao.encerra_tarefa && (
-                    <span className="inline-flex items-center gap-1 px-2 py-1 bg-success/10 text-success text-xs rounded-full">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-success/15 text-success-dark text-xs rounded">
                       <Check size={12} />
                       Encerra
                     </span>

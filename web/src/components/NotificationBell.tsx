@@ -25,11 +25,11 @@ export function NotificationBell() {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors"
+        className="relative p-1.5 hover:bg-gray-100 rounded-md transition-colors"
       >
-        <Bell size={20} className="text-gray-600" />
+        <Bell size={18} className="text-gray-600" />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-full border-2 border-white" />
+          <span className="absolute top-1 right-1 w-2 h-2 bg-danger rounded-full border border-white" />
         )}
       </button>
 
@@ -39,9 +39,9 @@ export function NotificationBell() {
             className="fixed inset-0 z-10"
             onClick={() => setIsOpen(false)}
           />
-          <div className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-lg border border-gray-200 z-20 overflow-hidden">
-            <div className="p-3 border-b border-gray-100">
-              <h3 className="font-semibold text-gray-800">Notificações</h3>
+          <div className="absolute right-0 mt-2 w-96 bg-white rounded-md border border-gray-200 z-20 overflow-hidden">
+            <div className="px-3 py-2 border-b border-gray-100">
+              <h3 className="text-sm font-semibold text-gray-900">Notificações</h3>
             </div>
 
             <div className="max-h-96 overflow-y-auto">
@@ -60,25 +60,25 @@ export function NotificationBell() {
                       <Link
                         to={notification.redirecionarPara || '#'}
                         onClick={() => onClickNotificacao(notification.id, notification.lido)}
-                        className={`flex items-start gap-3 p-3 hover:bg-gray-50 transition-colors ${
-                          !notification.lido ? 'bg-blue-50/50' : ''
+                        className={`flex items-start gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors ${
+                          !notification.lido ? 'bg-primary/10' : ''
                         }`}
                       >
                         {!notification.lido && (
-                          <span className="mt-1.5 w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
+                          <span className="mt-1.5 w-1.5 h-1.5 bg-primary rounded-full flex-shrink-0" />
                         )}
                         <div className="flex-1 min-w-0">
                           <p className="text-sm text-gray-800 line-clamp-2">
                             {notification.mensagem}
                           </p>
-                          <p className="text-xs text-gray-400 mt-1">
+                          <p className="text-xs text-gray-500 mt-0.5">
                             {formatDate(notification.criadoEm)}
                           </p>
                         </div>
                         {!notification.lido && (
                           <Check
                             size={14}
-                            className="text-blue-500 flex-shrink-0 mt-1"
+                            className="text-primary flex-shrink-0 mt-1"
                           />
                         )}
                       </Link>

@@ -40,7 +40,7 @@ export function KanbanColumn({ situacao, tarefas }: KanbanColumnProps) {
       style={style}
       className={`flex-shrink-0 w-72 ${isDragging ? 'opacity-50 z-50' : ''}`}
     >
-      <div className="bg-gray-50 rounded-lg border border-gray-200 overflow-hidden">
+      <div className="bg-gray-50 rounded-md border border-gray-200 overflow-hidden">
         <div
           className="px-3 py-2 border-b border-gray-200"
           style={{ borderTopColor: bgColor, borderTopWidth: 3 }}
@@ -64,7 +64,7 @@ export function KanbanColumn({ situacao, tarefas }: KanbanColumnProps) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
                 </svg>
               </button>
-              <span className="bg-gray-200 text-gray-600 text-xs font-medium px-2 py-0.5 rounded-full">
+              <span className="bg-white border border-gray-200 text-gray-600 text-xs font-medium px-1.5 py-0.5 rounded">
                 {tarefas.length}
               </span>
             </div>
@@ -73,7 +73,7 @@ export function KanbanColumn({ situacao, tarefas }: KanbanColumnProps) {
 
         <div
           className={`p-2 space-y-2 min-h-[200px] transition-colors ${
-            isOver ? 'bg-primary/10 border-2 border-dashed border-blue-300' : ''
+            isOver ? 'bg-primary/10 border-2 border-dashed border-primary/40' : ''
           }`}
         >
           <SortableContext items={tarefas.map((t) => t.id)} strategy={verticalListSortingStrategy}>

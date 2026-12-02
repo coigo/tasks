@@ -28,8 +28,8 @@ const ROTULO_PRIORIDADE: Record<Prioridade, string> = {
 };
 
 const COR_PRIORIDADE: Record<Prioridade, string> = {
-  baixa: 'bg-gray-100 text-gray-700',
-  media: 'bg-yellow-100 text-yellow-800',
+  baixa: 'bg-gray-100 text-gray-600',
+  media: 'bg-amber-100 text-amber-800',
   alta: 'bg-red-100 text-red-700',
 };
 
@@ -40,10 +40,10 @@ function TarefaAtualResumo({ tarefa }: { tarefa: TarefaAtualView }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium text-gray-900 break-words">{tarefa.titulo}</p>
-          <p className="text-sm text-gray-500">{tarefa.projetoNome}</p>
+          <p className="text-xs text-gray-500">{tarefa.projetoNome}</p>
         </div>
         <div className="flex items-center gap-4">
-          <span className="font-mono text-gray-700" aria-label="Tempo decorrido">
+          <span className="font-mono text-sm text-gray-700" aria-label="Tempo decorrido">
             {tempo}
           </span>
           <Link to="/fila" className="text-sm text-primary hover:text-primary-dark font-medium">
@@ -66,19 +66,19 @@ function ResumoFila({ itens, erro }: { itens: FilaItem[]; erro: boolean }) {
       }
     >
       {erro ? (
-        <p className="text-gray-500 text-center py-6">Não foi possível carregar a fila.</p>
+        <p className="text-gray-500 text-center py-4">Não foi possível carregar a fila.</p>
       ) : itens.length === 0 ? (
-        <p className="text-gray-500 text-center py-6">Não há tarefas disponíveis.</p>
+        <p className="text-gray-500 text-center py-4">Não há tarefas disponíveis.</p>
       ) : (
         <ul className="divide-y divide-gray-100">
           {itens.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-3 py-3">
+            <li key={item.id} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0">
                 <p className="font-medium text-gray-900 break-words">{item.titulo}</p>
-                <p className="text-sm text-gray-500">{item.projetoNome}</p>
+                <p className="text-xs text-gray-500">{item.projetoNome}</p>
               </div>
               <span
-                className={`flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${COR_PRIORIDADE[item.prioridade]}`}
+                className={`flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded ${COR_PRIORIDADE[item.prioridade]}`}
               >
                 Prioridade: {ROTULO_PRIORIDADE[item.prioridade]}
               </span>
@@ -158,47 +158,47 @@ export function Home() {
       .reduce((acc, s) => acc + Number(s.total), 0) || 0;
 
   return (
-    <div className="space-y-6 min-w-0">
+    <div className="space-y-4 min-w-0">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Início</h1>
-        <p className="text-gray-500">Visão geral das tarefas</p>
+        <h1 className="text-xl font-semibold text-gray-900">Início</h1>
+        <p className="text-sm text-gray-500">Visão geral das tarefas</p>
       </div>
 
       {tarefaAtual && <TarefaAtualResumo tarefa={tarefaAtual} />}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-gradient-to-br from-primary/5 to-primary/10">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-primary/20 rounded-xl flex items-center justify-center">
-              <ClipboardList className="text-primary" size={24} />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <Card>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-primary/15 rounded-md flex items-center justify-center flex-shrink-0">
+              <ClipboardList className="text-primary" size={16} />
             </div>
             <div>
-              <p className="text-sm text-gray-600">Tarefas ativas</p>
-              <p className="text-3xl font-bold text-gray-900">{totalAtivas}</p>
+              <p className="text-xs text-gray-500">Tarefas ativas</p>
+              <p className="text-xl font-semibold text-gray-900 leading-tight">{totalAtivas}</p>
             </div>
           </div>
         </Card>
 
-        <Card className="bg-gradient-to-br from-success/5 to-success/10">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-success/20 rounded-xl flex items-center justify-center">
-              <CheckCircle2 className="text-success" size={24} />
+        <Card>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-success/15 rounded-md flex items-center justify-center flex-shrink-0">
+              <CheckCircle2 className="text-success" size={16} />
             </div>
             <div>
-              <p className="text-sm text-gray-600">Encerradas</p>
-              <p className="text-3xl font-bold text-gray-900">{totalEncerradas}</p>
+              <p className="text-xs text-gray-500">Encerradas</p>
+              <p className="text-xl font-semibold text-gray-900 leading-tight">{totalEncerradas}</p>
             </div>
           </div>
         </Card>
 
-        <Card className="bg-gradient-to-br from-warning/5 to-warning/10">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-warning/20 rounded-xl flex items-center justify-center">
-              <Clock className="text-warning" size={24} />
+        <Card>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-warning/15 rounded-md flex items-center justify-center flex-shrink-0">
+              <Clock className="text-warning" size={16} />
             </div>
             <div>
-              <p className="text-sm text-gray-600">Total por responsável</p>
-              <p className="text-3xl font-bold text-gray-900">
+              <p className="text-xs text-gray-500">Total por responsável</p>
+              <p className="text-xl font-semibold text-gray-900 leading-tight">
                 {metricas?.por_responsavel.length || 0}
               </p>
             </div>
@@ -208,30 +208,30 @@ export function Home() {
 
       <ResumoFila itens={fila} erro={filaErro} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card title="Por situação">
-          <div className="space-y-3">
+          <div className="space-y-2">
             {metricas?.por_situacao.map((situacao) => (
               <div key={situacao.id} className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span
-                    className="w-3 h-3 rounded-full flex-shrink-0"
+                    className="w-2 h-2 rounded-full flex-shrink-0"
                     style={{ backgroundColor: CORES_SITUACAO[situacao.cor]?.bg || '#6B7280' }}
                   />
                   <span className="text-gray-700">{situacao.descricao}</span>
                 </div>
-                <span className="font-semibold text-gray-900">{situacao.total}</span>
+                <span className="font-medium text-gray-900">{situacao.total}</span>
               </div>
             ))}
           </div>
         </Card>
 
         <Card title="Por tipo">
-          <div className="space-y-3">
+          <div className="space-y-2">
             {metricas?.por_tipo.map((tipo) => (
               <div key={tipo.id} className="flex items-center justify-between">
                 <span className="text-gray-700">{tipo.descricao}</span>
-                <span className="font-semibold text-gray-900">{tipo.total}</span>
+                <span className="font-medium text-gray-900">{tipo.total}</span>
               </div>
             ))}
           </div>
@@ -250,28 +250,28 @@ export function Home() {
         }
       >
         {minhasTarefas.length === 0 ? (
-          <p className="text-gray-500 text-center py-8">Nenhuma tarefa encontrada.</p>
+          <p className="text-gray-500 text-center py-6">Nenhuma tarefa encontrada.</p>
         ) : (
           <div className="divide-y divide-gray-100">
             {minhasTarefas.map((tarefa) => (
               <Link
                 key={tarefa.id}
                 to={`/tarefas/${tarefa.id}`}
-                className="flex items-center justify-between py-4 hover:bg-gray-50 -mx-5 px-5 transition-colors"
+                className="flex items-center justify-between py-2.5 hover:bg-gray-50 -mx-4 px-4 transition-colors"
               >
                 <div>
                   <p className="font-medium text-gray-900">
                     #{tarefa.numero}/{tarefa.ano} {tarefa.titulo}
                   </p>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-xs text-gray-500">
                     {tarefa.projetoNome} • {nomeResponsavel(tarefa.responsavelNome)}
                   </p>
                 </div>
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-medium ${
+                  className={`px-2 py-0.5 rounded text-xs font-medium ${
                     tarefa.situacaoEncerraTarefa
-                      ? 'bg-success/10 text-success'
-                      : 'bg-warning/10 text-warning'
+                      ? 'bg-success/15 text-success-dark'
+                      : 'bg-warning/15 text-warning'
                   }`}
                 >
                   {tarefa.situacaoDescricao}

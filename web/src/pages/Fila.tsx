@@ -58,7 +58,7 @@ export function Fila() {
   }
 
   return (
-    <div className="space-y-6 min-w-0">
+    <div className="space-y-4 min-w-0">
       <TarefaAtualCard
         tarefa={tarefaAtual}
         onConcluir={(id) => void concluir(id)}

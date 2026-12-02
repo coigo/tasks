@@ -8,6 +8,7 @@ import (
 	"tasks/internal/utils"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type TarefaSituacaoHandler struct {
@@ -46,13 +47,37 @@ type AtualizarTarefaSituacaoRequest struct {
 	Cor           string `json:"cor"`
 }
 
+type TarefaSituacaoResponse struct {
+	ID            int32            `json:"id"`
+	Descricao     string           `json:"descricao"`
+	EncerraTarefa pgtype.Bool      `json:"encerra_tarefa"`
+	Cor           pgtype.Text      `json:"cor"`
+	CriadoEm      pgtype.Timestamp `json:"criado_em"`
+	AtualizadoEm  pgtype.Timestamp `json:"atualizado_em"`
+}
+
+func paraTarefaSituacaoResponse(id int32, descricao string, encerraTarefa pgtype.Bool, cor pgtype.Text, criadoEm, atualizadoEm pgtype.Timestamp) TarefaSituacaoResponse {
+	return TarefaSituacaoResponse{
+		ID:            id,
+		Descricao:     descricao,
+		EncerraTarefa: encerraTarefa,
+		Cor:           cor,
+		CriadoEm:      criadoEm,
+		AtualizadoEm:  atualizadoEm,
+	}
+}
+
 func (h *TarefaSituacaoHandler) Listar(ctx *gin.Context) {
 	situacoes, err := h.service.Listar(ctx.Request.Context())
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusOK, utils.EnsureList(situacoes))
+	respostas := make([]TarefaSituacaoResponse, 0, len(situacoes))
+	for _, s := range situacoes {
+		respostas = append(respostas, paraTarefaSituacaoResponse(s.ID, s.Descricao, s.EncerraTarefa, s.Cor, s.CriadoEm, s.AtualizadoEm))
+	}
+	ctx.JSON(http.StatusOK, utils.EnsureList(respostas))
 }
 
 func (h *TarefaSituacaoHandler) BuscarPorId(ctx *gin.Context) {
@@ -67,7 +92,7 @@ func (h *TarefaSituacaoHandler) BuscarPorId(ctx *gin.Context) {
 		ctx.JSON(http.StatusNotFound, gin.H{"message": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusOK, situacao)
+	ctx.JSON(http.StatusOK, paraTarefaSituacaoResponse(situacao.ID, situacao.Descricao, situacao.EncerraTarefa, situacao.Cor, situacao.CriadoEm, situacao.AtualizadoEm))
 }
 
 func (h *TarefaSituacaoHandler) Criar(ctx *gin.Context) {
@@ -82,7 +107,7 @@ func (h *TarefaSituacaoHandler) Criar(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusCreated, situacao)
+	ctx.JSON(http.StatusCreated, paraTarefaSituacaoResponse(situacao.ID, situacao.Descricao, situacao.EncerraTarefa, situacao.Cor, situacao.CriadoEm, situacao.AtualizadoEm))
 }
 
 func (h *TarefaSituacaoHandler) Atualizar(ctx *gin.Context) {
@@ -103,7 +128,7 @@ func (h *TarefaSituacaoHandler) Atualizar(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusOK, situacao)
+	ctx.JSON(http.StatusOK, paraTarefaSituacaoResponse(situacao.ID, situacao.Descricao, situacao.EncerraTarefa, situacao.Cor, situacao.CriadoEm, situacao.AtualizadoEm))
 }
 
 func (h *TarefaSituacaoHandler) Remover(ctx *gin.Context) {

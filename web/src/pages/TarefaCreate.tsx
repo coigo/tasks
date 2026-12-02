@@ -46,7 +46,7 @@ export function TarefaCreate() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center gap-4">
         <Link to="/tarefas">
           <Button variant="ghost" size="sm">
@@ -54,12 +54,12 @@ export function TarefaCreate() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Nova tarefa</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Nova tarefa</h1>
           <p className="text-gray-500">Preencha os dados para criar uma nova tarefa</p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <Card title="Dados da tarefa">
           <TarefaFormFields register={register} control={control} errors={errors} opcoes={opcoes} />
         </Card>

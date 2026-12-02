@@ -146,7 +146,7 @@ export function KanbanBoard({ tarefas, situacoes, onTarefaMoved }: KanbanBoardPr
 
       <DragOverlay>
         {activeTarefa ? (
-          <div className="bg-white border-2 border-primary rounded-lg p-3 shadow-xl cursor-grabbing">
+          <div className="bg-white border border-primary rounded-md p-2.5 shadow-md cursor-grabbing">
             <p className="font-medium text-gray-900 text-sm">
               #{activeTarefa.numero}/{activeTarefa.ano} {activeTarefa.titulo}
             </p>

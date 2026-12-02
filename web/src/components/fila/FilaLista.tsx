@@ -17,8 +17,8 @@ const ROTULO_PRIORIDADE: Record<Prioridade, string> = {
 };
 
 const COR_PRIORIDADE: Record<Prioridade, string> = {
-  baixa: 'bg-gray-100 text-gray-700',
-  media: 'bg-yellow-100 text-yellow-800',
+  baixa: 'bg-gray-100 text-gray-600',
+  media: 'bg-amber-100 text-amber-800',
   alta: 'bg-red-100 text-red-700',
 };
 
@@ -61,15 +61,15 @@ export function FilaLista({
   onCriarTarefa,
 }: FilaListaProps) {
   const selectClasse =
-    'px-2 py-1.5 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary';
+    'px-2 py-1 border border-gray-300 rounded-md bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary';
 
   return (
     <section aria-label="Fila de tarefas">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="text-lg font-semibold text-gray-800">Fila</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <h2 className="text-sm font-semibold text-gray-900">Fila</h2>
         <div className="flex flex-wrap items-center gap-3">
           {projetos && onProjetoChange && (
-            <label className="flex items-center gap-2 text-sm text-gray-600">
+            <label className="flex items-center gap-2 text-xs text-gray-600">
               Projeto
               <select
                 className={selectClasse}
@@ -85,7 +85,7 @@ export function FilaLista({
               </select>
             </label>
           )}
-          <label className="flex items-center gap-2 text-sm text-gray-600">
+          <label className="flex items-center gap-2 text-xs text-gray-600">
             Ordenar por
             <select
               className={selectClasse}
@@ -103,7 +103,7 @@ export function FilaLista({
       </div>
 
       {itens.length === 0 ? (
-        <div className="py-8 text-center border border-dashed border-gray-300 rounded-lg">
+        <div className="py-6 text-center border border-dashed border-gray-300 rounded-md">
           <p className="text-gray-500 mb-3">Não há tarefas disponíveis na fila.</p>
           <Button onClick={onCriarTarefa}>Criar tarefa</Button>
         </div>
@@ -112,18 +112,18 @@ export function FilaLista({
           {itens.map((item) => (
             <li
               key={item.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-gray-900 break-words">{item.titulo}</span>
                   <span
-                    className={`text-xs font-medium px-2 py-0.5 rounded-full ${COR_PRIORIDADE[item.prioridade]}`}
+                    className={`text-xs font-medium px-2 py-0.5 rounded ${COR_PRIORIDADE[item.prioridade]}`}
                   >
                     Prioridade: {ROTULO_PRIORIDADE[item.prioridade]}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 text-sm text-gray-500 mt-0.5">
+                <div className="flex flex-wrap items-center gap-x-3 text-xs text-gray-500 mt-0.5">
                   <span>{item.projetoNome}</span>
                   {item.complexidade && (
                     <span>Complexidade: {ROTULO_COMPLEXIDADE[item.complexidade]}</span>

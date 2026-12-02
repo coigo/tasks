@@ -14,6 +14,7 @@ import { Usuarios } from '../pages/Usuarios';
 import { Relatorios } from '../pages/Relatorios';
 import { ConfiguracaoFila } from '../pages/ConfiguracaoFila';
 import { ProjetoDetail } from '../pages/ProjetoDetail';
+import { Cadastros } from '../pages/Cadastros';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isLoading } = useAuth();
@@ -52,6 +53,7 @@ export function Router() {
           <Route path="tarefas" element={<Tarefas />} />
           <Route path="tarefas/nova" element={<TarefaCreate />} />
           <Route path="tarefas/:id" element={<TarefaDetail />} />
+          <Route path="cadastros" element={<Cadastros />} />
           <Route path="projetos" element={<Projetos />} />
           <Route path="projetos/:id" element={<ProjetoDetail />} />
           <Route path="situacoes" element={<TarefaSituacoes />} />

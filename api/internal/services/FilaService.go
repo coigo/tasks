@@ -86,8 +86,8 @@ func (s *FilaService) carregarConfiguracao(ctx context.Context) (*ConfiguracaoFi
 }
 
 // Listar retorna as tarefas disponíveis. ordenarPor vazio equivale a "prioridade";
-// projetoID <= 0 significa sem filtro de projeto.
-func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor string) ([]repository.ListFilaTarefasRow, error) {
+// projetoID <= 0 significa sem filtro de projeto. Inclui também as tarefas já atribuídas a usuarioID.
+func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]repository.ListFilaTarefasRow, error) {
 	if ordenarPor == "" {
 		ordenarPor = OrdenacaoPrioridade
 	}
@@ -106,6 +106,7 @@ func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor st
 		SituacaoDisponivelID: cfg.DisponivelID,
 		ProjetoID:            pgtype.Int4{Int32: projetoID, Valid: projetoID > 0},
 		OrdenarPor:           ordenarPor,
+		UsuarioID:            usuarioID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao listar fila: %w", err)

@@ -65,10 +65,10 @@ export function Tarefas() {
     : opcoes.situacoes;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Tarefas</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Tarefas</h1>
           <p className="text-gray-500">Gerencie todas as tarefas</p>
         </div>
         <div className="flex items-center gap-3">

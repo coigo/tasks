@@ -18,7 +18,7 @@ SET responsavel_id = $1::int,
     assumida_em = CURRENT_TIMESTAMP,
     atualizado_em = CURRENT_TIMESTAMP
 WHERE id = $3
-  AND responsavel_id IS NULL
+  AND (responsavel_id IS NULL OR responsavel_id = $1::int)
   AND situacao_id = $4::int
 RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em
 `
@@ -1270,19 +1270,20 @@ JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
 LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
-WHERE t.responsavel_id IS NULL
-  AND t.situacao_id = $1::int
-  AND ($2::int IS NULL OR t.projeto_id = $2::int)
+WHERE (t.responsavel_id IS NULL OR t.responsavel_id = $1::int)
+  AND t.situacao_id = $2::int
+  AND ($3::int IS NULL OR t.projeto_id = $3::int)
 ORDER BY
-  (CASE WHEN $3::text = 'prioridade' THEN
+  (CASE WHEN $4::text = 'prioridade' THEN
     CASE t.prioridade WHEN 'alta' THEN 3 WHEN 'media' THEN 2 ELSE 1 END
   END) DESC NULLS LAST,
-  (CASE WHEN $3::text = 'projeto' THEN p.nome END) ASC NULLS LAST,
+  (CASE WHEN $4::text = 'projeto' THEN p.nome END) ASC NULLS LAST,
   t.criado_em ASC,
   t.id ASC
 `
 
 type ListFilaTarefasParams struct {
+	UsuarioID            int32       `json:"usuarioId"`
 	SituacaoDisponivelID int32       `json:"situacaoDisponivelId"`
 	ProjetoID            pgtype.Int4 `json:"projetoId"`
 	OrdenarPor           string      `json:"ordenarPor"`
@@ -1319,7 +1320,12 @@ type ListFilaTarefasRow struct {
 // ordenar_por: 'prioridade' (padrao), 'antiguidade' ou 'projeto'.
 // Desempate sempre por criado_em e id.
 func (q *Queries) ListFilaTarefas(ctx context.Context, arg ListFilaTarefasParams) ([]ListFilaTarefasRow, error) {
-	rows, err := q.db.Query(ctx, listFilaTarefas, arg.SituacaoDisponivelID, arg.ProjetoID, arg.OrdenarPor)
+	rows, err := q.db.Query(ctx, listFilaTarefas,
+		arg.UsuarioID,
+		arg.SituacaoDisponivelID,
+		arg.ProjetoID,
+		arg.OrdenarPor,
+	)
 	if err != nil {
 		return nil, err
 	}

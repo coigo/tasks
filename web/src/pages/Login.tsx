@@ -38,12 +38,12 @@ export function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
+      <div className="w-full max-w-sm bg-white rounded-lg border border-gray-200 p-6">
         <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
-            <ClipboardList size={32} className="text-primary" />
+          <div className="w-10 h-10 bg-primary/15 rounded-md flex items-center justify-center mb-3">
+            <ClipboardList size={20} className="text-primary" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Task Manager</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Task Manager</h1>
           <p className="text-gray-500 mt-1">Faça login para continuar</p>
         </div>
 

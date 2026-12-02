@@ -58,11 +58,11 @@ export function TarefaList({ tarefas, isLoading }: TarefaListProps) {
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
   if (isLoading) {
-    return <p className="text-gray-500 text-center py-8">Carregando...</p>;
+    return <p className="text-gray-500 text-center py-6">Carregando...</p>;
   }
 
   if (tarefas.length === 0) {
-    return <p className="text-gray-500 text-center py-8">Nenhuma tarefa encontrada.</p>;
+    return <p className="text-gray-500 text-center py-6">Nenhuma tarefa encontrada.</p>;
   }
 
   const { roots, childrenMap } = buildTree(tarefas);
@@ -91,13 +91,13 @@ export function TarefaList({ tarefas, isLoading }: TarefaListProps) {
         return (
           <div
             key={tarefa.id}
-            className="flex items-center gap-2 py-4 -mx-5 px-5 hover:bg-gray-50 transition-colors"
-            style={{ paddingLeft: `${depth * 24 + 20}px` }}
+            className="flex items-center gap-2 py-2.5 -mx-4 px-4 hover:bg-gray-50 transition-colors"
+            style={{ paddingLeft: `${depth * 24 + 16}px` }}
           >
             <button
               type="button"
               onClick={() => toggleExpand(tarefa.id)}
-              className={`flex-shrink-0 w-6 h-6 flex items-center justify-center rounded hover:bg-gray-200 text-gray-500 ${
+              className={`flex-shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-gray-200 text-gray-500 ${
                 hasChildren ? 'cursor-pointer' : 'invisible'
               }`}
               aria-label={isExpanded ? 'Recolher subtarefas' : 'Expandir subtarefas'}
@@ -113,19 +113,19 @@ export function TarefaList({ tarefas, isLoading }: TarefaListProps) {
                 <p className="font-medium text-gray-900 truncate">
                   #{tarefa.numero}/{tarefa.ano} {tarefa.titulo}
                 </p>
-                <p className="text-sm text-gray-500 truncate">
+                <p className="text-xs text-gray-500 truncate">
                   {tarefa.projetoNome} • {tarefa.tipoDescricao} • Responsável: {nomeResponsavel(tarefa.responsavelNome)}
                 </p>
               </div>
               <div className="flex items-center gap-3 flex-shrink-0">
                 {tarefa.prazo && (
-                  <span className="flex items-center gap-1 text-sm text-gray-500">
+                  <span className="flex items-center gap-1 text-xs text-gray-500">
                     <Calendar size={14} />
                     {format(new Date(tarefa.prazo), 'dd/MM/yyyy', { locale: ptBR })}
                   </span>
                 )}
                 <span
-                  className="px-3 py-1 rounded-full text-xs font-medium"
+                  className="px-2 py-0.5 rounded text-xs font-medium"
                   style={{
                     backgroundColor: `${CORES_SITUACAO[tarefa.situacaoCor]?.bg || '#6B7280'}`,
                     color: CORES_SITUACAO[tarefa.situacaoCor]?.text || '#374151',

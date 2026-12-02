@@ -35,7 +35,7 @@ export function KanbanCard({ tarefa }: KanbanCardProps) {
          style={style}
          {...attributes}
          {...listeners}
-         className="bg-white border border-gray-200 rounded-lg p-3 cursor-grab active:cursor-grabbing hover:border-gray-300 hover:shadow-sm transition-all"
+         className="bg-white border border-gray-200 rounded-md p-2.5 cursor-grab active:cursor-grabbing hover:border-gray-300 transition-colors"
       >
          <Link to={`/tarefas/${tarefa.id}`} className="block">
             <div className="font-medium text-gray-900 text-sm mb-1 flex justify-between">
@@ -45,7 +45,7 @@ export function KanbanCard({ tarefa }: KanbanCardProps) {
                {tarefa.prazo && (
                   <span
                      className={`flex items-center gap-1 text-xs ${
-                        isPastDeadline ? "text-red-600" : "text-gray-500"
+                        isPastDeadline ? "text-danger" : "text-gray-500"
                      }`}
                   >
                      {isPastDeadline ? (
@@ -67,7 +67,7 @@ export function KanbanCard({ tarefa }: KanbanCardProps) {
                   {nomeResponsavel(tarefa.responsavelNome)}
                </span>
             </div>
-            <div className="mt-2"></div>
+            <div className="mt-1"></div>
          </Link>
       </div>
    );

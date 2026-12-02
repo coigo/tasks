@@ -78,7 +78,7 @@ func (h *FilaHandler) Listar(ctx *gin.Context) {
 		projetoID = int32(n)
 	}
 
-	itens, err := h.service.Listar(ctx.Request.Context(), projetoID, ctx.Query("ordenarPor"))
+	itens, err := h.service.Listar(ctx.Request.Context(), projetoID, ctx.Query("ordenarPor"), middleware.GetUsuarioID(ctx))
 	if err != nil {
 		responderErroFila(ctx, err)
 		return

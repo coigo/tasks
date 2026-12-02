@@ -71,9 +71,9 @@ export function ConfiguracaoFila() {
   const carregando = carregandoSituacoes || carregandoConfig;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Configuração da Fila</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Configuração da Fila</h1>
         <p className="text-gray-500">
           Defina quais situações a fila usa ao assumir, devolver e concluir tarefas.{' '}
           <Link to="/situacoes" className="text-primary hover:underline">

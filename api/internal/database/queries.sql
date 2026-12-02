@@ -234,7 +234,7 @@ JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
 LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
-WHERE t.responsavel_id IS NULL
+WHERE (t.responsavel_id IS NULL OR t.responsavel_id = sqlc.arg('usuario_id')::int)
   AND t.situacao_id = sqlc.arg('situacao_disponivel_id')::int
   AND (sqlc.narg('projeto_id')::int IS NULL OR t.projeto_id = sqlc.narg('projeto_id')::int)
 ORDER BY
@@ -276,7 +276,7 @@ SET responsavel_id = sqlc.arg('usuario_id')::int,
     assumida_em = CURRENT_TIMESTAMP,
     atualizado_em = CURRENT_TIMESTAMP
 WHERE id = sqlc.arg('id')
-  AND responsavel_id IS NULL
+  AND (responsavel_id IS NULL OR responsavel_id = sqlc.arg('usuario_id')::int)
   AND situacao_id = sqlc.arg('situacao_disponivel_id')::int
 RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em;
 

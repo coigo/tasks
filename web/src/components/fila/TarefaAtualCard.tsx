@@ -21,7 +21,7 @@ function formatarPrazo(prazo: string): string {
 function Cronometro({ assumidaEm }: { assumidaEm: string }) {
   const tempo = useTempoDecorrido(assumidaEm);
   return (
-    <span className="font-mono text-lg font-semibold text-primary" aria-label="Tempo decorrido">
+    <span className="font-mono text-base font-semibold text-primary" aria-label="Tempo decorrido">
       {tempo}
     </span>
   );

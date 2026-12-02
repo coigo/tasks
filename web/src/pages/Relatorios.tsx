@@ -95,9 +95,9 @@ export function Relatorios() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Relatórios</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Relatórios</h1>
         <p className="text-gray-500">Acompanhe as métricas e tarefas por período</p>
       </div>
 
@@ -107,9 +107,9 @@ export function Relatorios() {
             <button
               key={btn.value}
               onClick={() => setPeriodo(btn.value)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
                 periodo === btn.value
-                  ? 'bg-primary text-white'
+                  ? 'bg-primary/15 text-primary-dark'
                   : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
               }`}
             >
@@ -146,39 +146,39 @@ export function Relatorios() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-primary/10 rounded-lg">
-              <FolderKanban className="text-primary" size={24} />
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-primary/15 rounded-md flex items-center justify-center flex-shrink-0">
+              <FolderKanban className="text-primary" size={16} />
             </div>
             <div>
-              <p className="text-sm text-gray-500">Total de Projetos</p>
-              <p className="text-2xl font-bold text-gray-900">
+              <p className="text-xs text-gray-500">Total de Projetos</p>
+              <p className="text-xl font-semibold text-gray-900 leading-tight">
                 {isLoadingMetricas ? '-' : metricas.total_projetos}
               </p>
             </div>
           </div>
         </Card>
         <Card>
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-blue-100 rounded-lg">
-              <ListTodo className="text-blue-600" size={24} />
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-primary/15 rounded-md flex items-center justify-center flex-shrink-0">
+              <ListTodo className="text-primary" size={16} />
             </div>
             <div>
-              <p className="text-sm text-gray-500">Tarefas Abertas</p>
-              <p className="text-2xl font-bold text-gray-900">
+              <p className="text-xs text-gray-500">Tarefas Abertas</p>
+              <p className="text-xl font-semibold text-gray-900 leading-tight">
                 {isLoadingMetricas ? '-' : metricas.tarefas_abertas}
               </p>
             </div>
           </div>
         </Card>
         <Card>
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-green-100 rounded-lg">
-              <CheckCircle className="text-green-600" size={24} />
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-success/15 rounded-md flex items-center justify-center flex-shrink-0">
+              <CheckCircle className="text-success" size={16} />
             </div>
             <div>
-              <p className="text-sm text-gray-500">Encerradas no Período</p>
-              <p className="text-2xl font-bold text-gray-900">
+              <p className="text-xs text-gray-500">Encerradas no Período</p>
+              <p className="text-xl font-semibold text-gray-900 leading-tight">
                 {isLoadingMetricas ? '-' : metricas.tarefas_encerradas}
               </p>
             </div>
@@ -202,7 +202,7 @@ export function Relatorios() {
         ) : (
           <div className="divide-y divide-gray-100">
             {tarefas.map((tarefa) => (
-              <div key={tarefa.id} className="py-4 -mx-5 px-5 hover:bg-gray-50">
+              <div key={tarefa.id} className="py-2.5 -mx-4 px-4 hover:bg-gray-50">
                 <p className="font-medium text-gray-900">
                   #{tarefa.numero}/{tarefa.ano} {tarefa.titulo}
                 </p>
