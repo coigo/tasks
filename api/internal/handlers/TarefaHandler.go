@@ -50,7 +50,9 @@ type CriarTarefaRequest struct {
 	Titulo        string   `json:"titulo" binding:"required"`
 	Descricao     string   `json:"descricao"`
 	ProjetoID     int32    `json:"projetoId" binding:"required"`
-	ResponsavelID int32    `json:"responsavelId" binding:"required"`
+	ResponsavelID int32    `json:"responsavelId"`
+	Prioridade        *string `json:"prioridade"`
+	Complexidade      *string `json:"complexidade"`
 	SituacaoID    int32    `json:"situacaoId" binding:"required"`
 	TipoID        int32    `json:"tipoId" binding:"required"`
 	InicioPrevisto *string `json:"inicioPrevisto"`
@@ -63,7 +65,9 @@ type AtualizarTarefaRequest struct {
 	Titulo        string  `json:"titulo" binding:"required"`
 	Descricao     string  `json:"descricao"`
 	ProjetoID     int32   `json:"projetoId" binding:"required"`
-	ResponsavelID int32   `json:"responsavelId" binding:"required"`
+	ResponsavelID int32   `json:"responsavelId"`
+	Prioridade        *string `json:"prioridade"`
+	Complexidade      *string `json:"complexidade"`
 	SituacaoID    int32   `json:"situacaoId" binding:"required"`
 	TipoID        int32   `json:"tipoId" binding:"required"`
 	InicioPrevisto *string `json:"inicioPrevisto"`
@@ -129,7 +133,7 @@ func (h *TarefaHandler) Criar(ctx *gin.Context) {
 	}
 
 	criadoPorID := middleware.GetUsuarioID(ctx)
-	tarefa, err := h.service.Criar(ctx.Request.Context(), req.Titulo, req.Descricao, req.ProjetoID, criadoPorID, req.ResponsavelID, req.SituacaoID, req.TipoID, req.InicioPrevisto, req.Prazo, req.TarefaPaiID)
+	tarefa, err := h.service.Criar(ctx.Request.Context(), req.Titulo, req.Descricao, req.ProjetoID, criadoPorID, req.ResponsavelID, req.SituacaoID, req.TipoID, req.InicioPrevisto, req.Prazo, req.TarefaPaiID, services.AtributosFila{Prioridade: req.Prioridade, Complexidade: req.Complexidade})
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		return
@@ -142,12 +146,14 @@ func (h *TarefaHandler) Criar(ctx *gin.Context) {
 		}
 	}
 
-	err = h.usuarioService.NotificarUsuario(ctx, models.CriarUsuarioNotificacao{
-		ResponsavelId: criadoPorID,
-		TarefaId: tarefa.ID,
-		ProjetoId: tarefa.ProjetoID,
-		UsuarioNotificadoId: tarefa.ResponsavelID,
-	})
+	if tarefa.ResponsavelID.Valid {
+		_ = h.usuarioService.NotificarUsuario(ctx, models.CriarUsuarioNotificacao{
+			ResponsavelId:       criadoPorID,
+			TarefaId:            tarefa.ID,
+			ProjetoId:           tarefa.ProjetoID,
+			UsuarioNotificadoId: tarefa.ResponsavelID.Int32,
+		})
+	}
 
 	ctx.JSON(http.StatusCreated, tarefa)
 }
@@ -165,7 +171,7 @@ func (h *TarefaHandler) Atualizar(ctx *gin.Context) {
 		return
 	}
 
-	tarefa, err := h.service.Atualizar(ctx.Request.Context(), int32(id), req.Titulo, req.Descricao, req.ProjetoID, req.ResponsavelID, req.SituacaoID, req.TipoID, req.InicioPrevisto, req.Prazo, req.TarefaPaiID, middleware.GetUsuarioID(ctx))
+	tarefa, err := h.service.Atualizar(ctx.Request.Context(), int32(id), req.Titulo, req.Descricao, req.ProjetoID, req.ResponsavelID, req.SituacaoID, req.TipoID, req.InicioPrevisto, req.Prazo, req.TarefaPaiID, middleware.GetUsuarioID(ctx), services.AtributosFila{Prioridade: req.Prioridade, Complexidade: req.Complexidade})
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		return

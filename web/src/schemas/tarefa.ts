@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+export type Prioridade = 'baixa' | 'media' | 'alta';
+export type Complexidade = 'baixa' | 'media' | 'alta';
+
 export interface TarefaResumida {
   id: number;
   numero: number;
@@ -10,7 +13,7 @@ export interface TarefaResumida {
   situacaoCor: string;
   situacaoEncerraTarefa?: boolean;
   tipoDescricao: string;
-  responsavelNome: string;
+  responsavelNome: string | null;
   projetoNome: string;
   prazo: string | null;
   tarefaPaiId: number | null;
@@ -49,7 +52,7 @@ export interface Subtarefa {
   titulo: string;
   situacaoDescricao: string;
   situacaoCor: string;
-  responsavelNome: string;
+  responsavelNome: string | null;
 }
 
 export interface Tarefa {
@@ -59,19 +62,22 @@ export interface Tarefa {
   titulo: string;
   descricao: string;
   projetoId: number;
-  responsavelId: number;
+  responsavelId: number | null;
   situacaoId: number;
   tipoId: number;
   inicioPrevisto: string | null;
   prazo: string | null;
   tarefaPaiId: number | null;
   criadoPorNome: string;
-  responsavelNome: string;
+  responsavelNome: string | null;
   situacaoDescricao: string;
   situacaoCor: string;
   tipoDescricao: string;
   projetoNome: string;
   situacaoEncerraTarefa: boolean;
+  prioridade: Prioridade;
+  complexidade: Complexidade | null;
+  assumidaEm: string | null;
   criadoEm: string;
 }
 

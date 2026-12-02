@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { Layout } from '../components/Layout';
 import { Login } from '../pages/Login';
 import { Home } from '../pages/Home';
+import { Fila } from '../pages/Fila';
 import { Tarefas } from '../pages/Tarefas';
 import { TarefaCreate } from '../pages/TarefaCreate';
 import { TarefaDetail } from '../pages/TarefaDetail';
@@ -11,6 +12,7 @@ import { TarefaSituacoes } from '../pages/TarefaSituacoes';
 import { TarefaTipos } from '../pages/TarefaTipos';
 import { Usuarios } from '../pages/Usuarios';
 import { Relatorios } from '../pages/Relatorios';
+import { ConfiguracaoFila } from '../pages/ConfiguracaoFila';
 import { ProjetoDetail } from '../pages/ProjetoDetail';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -46,12 +48,14 @@ export function Router() {
           }
         >
           <Route index element={<Home />} />
+          <Route path="fila" element={<Fila />} />
           <Route path="tarefas" element={<Tarefas />} />
           <Route path="tarefas/nova" element={<TarefaCreate />} />
           <Route path="tarefas/:id" element={<TarefaDetail />} />
           <Route path="projetos" element={<Projetos />} />
           <Route path="projetos/:id" element={<ProjetoDetail />} />
           <Route path="situacoes" element={<TarefaSituacoes />} />
+          <Route path="configuracao-fila" element={<ConfiguracaoFila />} />
           <Route path="tipos" element={<TarefaTipos />} />
           <Route path="usuarios" element={<Usuarios />} />
           <Route path="relatorios" element={<Relatorios />} />

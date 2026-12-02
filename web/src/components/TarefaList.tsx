@@ -1,3 +1,4 @@
+import { nomeResponsavel } from '../utils/responsavel';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CORES_SITUACAO } from '../constants/coresSituacao';
@@ -113,7 +114,7 @@ export function TarefaList({ tarefas, isLoading }: TarefaListProps) {
                   #{tarefa.numero}/{tarefa.ano} {tarefa.titulo}
                 </p>
                 <p className="text-sm text-gray-500 truncate">
-                  {tarefa.projetoNome} • {tarefa.tipoDescricao} • Responsável: {tarefa.responsavelNome}
+                  {tarefa.projetoNome} • {tarefa.tipoDescricao} • Responsável: {nomeResponsavel(tarefa.responsavelNome)}
                 </p>
               </div>
               <div className="flex items-center gap-3 flex-shrink-0">

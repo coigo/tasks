@@ -8,6 +8,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type FilaConfiguracao struct {
+	ID                    int16       `json:"id"`
+	SituacaoEmAndamentoID pgtype.Int4 `json:"situacaoEmAndamentoId"`
+	SituacaoDisponivelID  pgtype.Int4 `json:"situacaoDisponivelId"`
+	SituacaoConclusaoID   pgtype.Int4 `json:"situacaoConclusaoId"`
+}
+
 type Projeto struct {
 	ID           int32            `json:"id"`
 	Nome         string           `json:"nome"`
@@ -36,7 +43,7 @@ type Tarefa struct {
 	Descricao      pgtype.Text      `json:"descricao"`
 	ProjetoID      int32            `json:"projetoId"`
 	CriadoPorID    int32            `json:"criadoPorId"`
-	ResponsavelID  int32            `json:"responsavelId"`
+	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
 	SituacaoID     int32            `json:"situacaoId"`
 	TipoID         int32            `json:"tipoId"`
 	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
@@ -45,6 +52,9 @@ type Tarefa struct {
 	Prazo          pgtype.Date      `json:"prazo"`
 	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
 	Pesquisa       interface{}      `json:"pesquisa"`
+	Prioridade     string           `json:"prioridade"`
+	Complexidade   pgtype.Text      `json:"complexidade"`
+	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
 }
 
 type TarefasAnexo struct {
@@ -67,6 +77,7 @@ type TarefasHistorico struct {
 	CriadoPorID   int32            `json:"criadoPorId"`
 	CriadoEm      pgtype.Timestamp `json:"criadoEm"`
 	AtualizadoEm  pgtype.Timestamp `json:"atualizadoEm"`
+	Motivo        pgtype.Text      `json:"motivo"`
 }
 
 type TarefasSituaco struct {

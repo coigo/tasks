@@ -4,7 +4,14 @@ import { Card } from '../components/Card';
 import { Link } from 'react-router-dom';
 import { ClipboardList, CheckCircle2, Clock } from 'lucide-react';
 import { CORES_SITUACAO } from '../constants/coresSituacao';
-import type { TarefaResumida } from '../schemas/tarefa';
+import type { Prioridade, TarefaResumida } from '../schemas/tarefa';
+import type { FilaItem, TarefaAtualView, TarefaFilaApi } from '../schemas/fila';
+import {
+  tarefaAtualParaView,
+  tarefaParaFilaItem,
+  useTempoDecorrido,
+} from '../hooks/useTempoDecorrido';
+import { nomeResponsavel } from '../utils/responsavel';
 
 interface Metricas {
   por_situacao: Array<{ id: number; descricao: string; encerra_tarefa: boolean; cor: string; total: number }>;
@@ -12,25 +19,124 @@ interface Metricas {
   por_responsavel: Array<{ id: number; nome: string; total: number }>;
 }
 
+const TAMANHO_RESUMO_FILA = 5;
+
+const ROTULO_PRIORIDADE: Record<Prioridade, string> = {
+  baixa: 'Baixa',
+  media: 'Média',
+  alta: 'Alta',
+};
+
+const COR_PRIORIDADE: Record<Prioridade, string> = {
+  baixa: 'bg-gray-100 text-gray-700',
+  media: 'bg-yellow-100 text-yellow-800',
+  alta: 'bg-red-100 text-red-700',
+};
+
+function TarefaAtualResumo({ tarefa }: { tarefa: TarefaAtualView }) {
+  const tempo = useTempoDecorrido(tarefa.assumidaEm);
+  return (
+    <Card title="Minha tarefa atual">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium text-gray-900 break-words">{tarefa.titulo}</p>
+          <p className="text-sm text-gray-500">{tarefa.projetoNome}</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <span className="font-mono text-gray-700" aria-label="Tempo decorrido">
+            {tempo}
+          </span>
+          <Link to="/fila" className="text-sm text-primary hover:text-primary-dark font-medium">
+            Abrir na fila
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function ResumoFila({ itens, erro }: { itens: FilaItem[]; erro: boolean }) {
+  return (
+    <Card
+      title="Fila"
+      action={
+        <Link to="/fila" className="text-sm text-primary hover:text-primary-dark font-medium">
+          Ver fila completa
+        </Link>
+      }
+    >
+      {erro ? (
+        <p className="text-gray-500 text-center py-6">Não foi possível carregar a fila.</p>
+      ) : itens.length === 0 ? (
+        <p className="text-gray-500 text-center py-6">Não há tarefas disponíveis.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {itens.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="font-medium text-gray-900 break-words">{item.titulo}</p>
+                <p className="text-sm text-gray-500">{item.projetoNome}</p>
+              </div>
+              <span
+                className={`flex-shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${COR_PRIORIDADE[item.prioridade]}`}
+              >
+                Prioridade: {ROTULO_PRIORIDADE[item.prioridade]}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 export function Home() {
   const [metricas, setMetricas] = useState<Metricas | null>(null);
   const [minhasTarefas, setMinhasTarefas] = useState<TarefaResumida[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [tarefaAtual, setTarefaAtual] = useState<TarefaAtualView | null>(null);
+  const [fila, setFila] = useState<FilaItem[]>([]);
+  const [filaErro, setFilaErro] = useState(false);
 
   useEffect(() => {
-    const carregarDados = async () => {
+    let ativo = true;
+
+    const carregarDashboard = async () => {
       try {
         const [homeRes, tarefasRes] = await Promise.all([
           api.get('/relatorios/home'),
           api.get('/tarefas'),
         ]);
+        if (!ativo) return;
         setMetricas(homeRes.data);
         setMinhasTarefas(tarefasRes.data.slice(0, 5));
       } finally {
-        setIsLoading(false);
+        if (ativo) setIsLoading(false);
       }
     };
-    carregarDados();
+
+    // Falhas dos blocos de fila ficam isoladas do dashboard.
+    const carregarFila = async () => {
+      const [rFila, rAtual] = await Promise.allSettled([
+        api.get<TarefaFilaApi[]>('/fila'),
+        api.get<TarefaFilaApi | null>('/fila/atual'),
+      ]);
+      if (!ativo) return;
+      if (rFila.status === 'fulfilled') {
+        setFila((rFila.value.data ?? []).slice(0, TAMANHO_RESUMO_FILA).map(tarefaParaFilaItem));
+      } else {
+        setFilaErro(true);
+      }
+      if (rAtual.status === 'fulfilled' && rAtual.value.data) {
+        setTarefaAtual(tarefaAtualParaView(rAtual.value.data));
+      }
+    };
+
+    carregarDashboard();
+    carregarFila();
+    return () => {
+      ativo = false;
+    };
   }, []);
 
   if (isLoading) {
@@ -52,11 +158,13 @@ export function Home() {
       .reduce((acc, s) => acc + Number(s.total), 0) || 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Início</h1>
         <p className="text-gray-500">Visão geral das tarefas</p>
       </div>
+
+      {tarefaAtual && <TarefaAtualResumo tarefa={tarefaAtual} />}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="bg-gradient-to-br from-primary/5 to-primary/10">
@@ -97,6 +205,8 @@ export function Home() {
           </div>
         </Card>
       </div>
+
+      <ResumoFila itens={fila} erro={filaErro} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title="Por situação">
@@ -149,13 +259,12 @@ export function Home() {
                 to={`/tarefas/${tarefa.id}`}
                 className="flex items-center justify-between py-4 hover:bg-gray-50 -mx-5 px-5 transition-colors"
               >
-
                 <div>
                   <p className="font-medium text-gray-900">
                     #{tarefa.numero}/{tarefa.ano} {tarefa.titulo}
                   </p>
-                     <p className="text-sm text-gray-500">
-                    {tarefa.projetoNome} • {tarefa.responsavelNome}
+                  <p className="text-sm text-gray-500">
+                    {tarefa.projetoNome} • {nomeResponsavel(tarefa.responsavelNome)}
                   </p>
                 </div>
                 <span

@@ -67,6 +67,9 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 	tarefaService := services.NewTarefaService(db, db, db, db, tarefaHistoricoService)
 	tarefaAnexoService := services.NewTarefaAnexoService(db, s3Storage)
 	relatorioService := services.NewRelatorioService(db)
+	filaConfiguracaoService := services.NewFilaConfiguracaoService(db, db)
+
+	filaService := services.NewFilaService(db, db, db, db, db, db, tarefaHistoricoService)
 
 	if err := usuarioService.SeedAdmin(ctx); err != nil {
 		return err
@@ -127,6 +130,18 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 		RelatorioService: relatorioService,
 		Auth:             authService,
 	})
+
+	handlers.NewFilaConfiguracaoHandler(handlers.FilaConfiguracaoHandlerConfig{
+		Router:  cfg.Router,
+		Service: filaConfiguracaoService,
+		Auth:    authService,
+	})
+
+	handlers.NewFilaHandler(handlers.FilaHandlerConfig{
+		Router:  cfg.Router,
+		Service: filaService,
+		Auth:    authService,
+	}).RegistrarRotas(cfg.Router, authService)
 
 	return nil
 }

@@ -1,46 +1,123 @@
-# Agente de Redução de Código — React + TypeScript
+# Redesign de Interface — Gerenciador de Tarefas com Foco em Execução Rápida
 
-## Objetivo
-Reduzir a quantidade de código do projeto (linhas, arquivos, duplicação, complexidade) 
-MANTENDO 100% do comportamento e da interface visual/funcional atuais. 
-Nenhuma mudança de UX, layout, textos, comportamento de estado, chamadas de API, 
-props públicas ou contratos entre componentes é permitida, a menos que explicitamente autorizada.
+Quero evoluir a interface do meu gerenciador de tarefas para adotar uma dinâmica de trabalho baseada em filas (*Pull-based Task Management*).
 
-## Regras inegociáveis
-1. Não alterar comportamento observável (o que o usuário vê e faz deve continuar idêntico).
-2. Não alterar interfaces públicas de componentes/hooks/funções exportadas, salvo se 
-   for só simplificação interna sem impacto externo.
-3. Não remover testes. Se um teste quebrar, o código está errado — não o teste 
-   (a menos que o teste esteje redundante e coberto por outro).
-4. Toda mudança precisa ser pequena, isolada e revertível (commits/diffs granulares).
-5. Priorizar segurança sobre agressividade: é melhor reduzir menos e não quebrar nada.
+O objetivo é proporcionar uma experiência em que os membros da equipe possam acessar uma fila compartilhada, escolher pequenas tarefas, executá-las e concluí-las rapidamente, sem burocracia ou processos desnecessários.
 
-## O que buscar (por ordem de prioridade)
-1. **Código morto**: componentes, funções, variáveis, imports, arquivos não utilizados.
-2. **Duplicação**: lógica repetida que pode virar hook, util ou componente compartilhado.
-3. **Abstrações desnecessárias**: camadas, wrappers ou HOCs que não agregam valor.
-4. **Simplificação de lógica**: condicionais complexas, estados redundantes, 
-   useEffect que podem ser eliminados ou combinados.
-5. **Bibliotecas**: substituir código customizado por funcionalidade nativa do 
-   React/TS/browser quando equivalente e mais enxuto.
-6. **Tipagem redundante**: tipos que podem ser inferidos ou centralizados.
+## 1. Conceito principal
 
-## Metodologia de trabalho
-Para cada mudança:
-1. Explicar o que será alterado e por quê (1-2 frases).
-2. Mostrar o diff (antes/depois).
-3. Rodar build, lint, type-check e testes existentes.
-4. Se algo quebrar, reverter e tentar outra abordagem ou pular esse item.
-5. Reportar no final: nº de linhas/arquivos removidos, principais mudanças, 
-   e qualquer risco identificado que precise de revisão humana.
+A aplicação deve priorizar a execução, e não o gerenciamento burocrático de tarefas.
 
-## Fora de escopo (não fazer)
-- Redesenhar arquitetura do zero.
-- Trocar bibliotecas principais (ex: state management, roteador).
-- "Otimizar" performance às custas de legibilidade, salvo se pedido.
-- Renomear em massa sem necessidade clara.
+O usuário deve conseguir:
+- Visualizar rapidamente as tarefas disponíveis.
+- Escolher uma tarefa e assumir sua execução.
+- Visualizar sua tarefa atual.
+- Concluir uma tarefa com o mínimo de interações possível.
+- Encontrar imediatamente uma próxima tarefa.
 
-## Formato de entrega
-- Um resumo geral no início (o que será feito, em ordem).
-- Mudanças aplicadas incrementalmente, com validação entre cada uma.
-- Relatório final com métricas (linhas antes/depois, arquivos removidos, etc).
+A experiência deve transmitir uma sensação de fluxo contínuo de trabalho.
+
+## 2. Organização da interface
+
+### Fila de tarefas
+Deve ser o elemento central da aplicação.
+
+Apresentar as tarefas disponíveis em uma lista visualmente limpa, contendo:
+- Título da tarefa.
+- Breve descrição, quando disponível.
+- Projeto ou contexto relacionado.
+- Estimativa de duração, quando informada.
+- Prioridade.
+- Indicador de complexidade, se disponível.
+
+Cada tarefa deve possuir uma ação evidente para assumir sua execução.
+
+A lista deve favorecer tarefas pequenas e rápidas, sem esconder tarefas maiores.
+
+### Minha tarefa atual
+Criar uma área de destaque para a tarefa que o usuário está executando.
+
+Deve apresentar:
+- Título e descrição.
+- Informações relevantes para execução.
+- Tempo decorrido, caso seja possível.
+- Ação para concluir.
+- Ação para devolver a tarefa à fila.
+
+Evitar que o usuário precise navegar por várias telas para realizar essas operações.
+
+### Histórico de conclusões
+Apresentar as tarefas concluídas pelo usuário, especialmente durante o dia atual.
+
+O objetivo é proporcionar feedback visual sobre o progresso realizado, sem transformar o sistema em uma competição entre funcionários.
+
+### Criação rápida
+Implementar uma experiência de cadastro rápido de tarefas.
+
+A criação deve exigir apenas as informações essenciais inicialmente, permitindo adicionar detalhes posteriormente.
+
+## 3. Interações e comportamento
+
+Implementar as seguintes mecânicas:
+
+1. **Pegar tarefa:** atribuir a tarefa ao usuário autenticado e alterar seu estado para em andamento.
+2. **Concluir tarefa:** finalizar a execução com uma interação simples.
+3. **Devolver tarefa:** permitir que o usuário libere uma tarefa que não consegue executar.
+4. **Próxima tarefa:** após concluir uma tarefa, facilitar o acesso à fila novamente.
+5. **Feedback imediato:** fornecer respostas visuais claras para todas as ações.
+6. **Atualização da fila:** quando alguém assumir uma tarefa, ela deve deixar de aparecer como disponível para os demais usuários.
+
+As operações de atribuição devem ser seguras contra concorrência. Dois usuários não podem assumir a mesma tarefa simultaneamente.
+
+## 4. Diretrizes de UX/UI
+
+Quero uma interface moderna, minimalista e funcional.
+
+Prioridades:
+- Baixa carga cognitiva.
+- Poucos cliques para executar operações.
+- Hierarquia visual clara.
+- Informações importantes facilmente identificáveis.
+- Navegação simples.
+- Feedback visual para ações.
+- Layout responsivo.
+
+Evitar:
+- Excesso de cards e elementos decorativos.
+- Formulários extensos.
+- Informações desnecessárias na tela principal.
+- Muitas categorias e filtros obrigatórios.
+- Gamificação excessiva.
+- Reproduzir simplesmente o modelo tradicional do Trello ou Jira.
+
+A interface deve parecer uma ferramenta de trabalho rápida, não um sistema corporativo burocrático.
+
+## 5. Ordenação da fila
+
+Preparar a interface para uma ordenação inteligente das tarefas, considerando:
+- Prioridade.
+- Tempo estimado.
+- Antiguidade.
+- Contexto ou projeto.
+
+Não implementar algoritmos complexos sem necessidade. Uma ordenação simples e previsível é suficiente inicialmente.
+
+## 6. Orientações de implementação
+
+Antes de modificar o código:
+
+1. Analise a arquitetura e a estrutura atual do projeto.
+2. Identifique os componentes, páginas e funcionalidades existentes.
+3. Reutilize os componentes e padrões já estabelecidos.
+4. Preserve as funcionalidades que não fazem parte deste redesign.
+5. Identifique limitações do backend antes de implementar interações que dependam dele.
+
+Não crie funcionalidades fictícias ou dados estáticos para simular operações que deveriam funcionar de verdade.
+
+Priorize uma implementação incremental, mantendo consistência com a arquitetura existente.
+
+## Resultado esperado
+
+Uma experiência na qual o funcionário consiga entrar na aplicação, encontrar uma tarefa pequena, assumi-la, executá-la e concluí-la rapidamente.
+
+O sucesso do redesign deve ser medido pela redução da fricção entre encontrar uma tarefa e efetivamente entregá-la.

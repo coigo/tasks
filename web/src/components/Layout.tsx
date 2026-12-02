@@ -6,6 +6,7 @@ import {
   FolderKanban,
   Tags,
   GitPullRequest,
+  ListOrdered,
   Users,
   FileBarChart,
   LogOut,
@@ -22,6 +23,7 @@ export function Layout() {
 
   const menuItems = [
     { path: '/', label: 'Início', icon: LayoutDashboard },
+    { path: '/fila', label: 'Fila', icon: ListOrdered },
     { path: '/tarefas', label: 'Tarefas', icon: ListTodo },
     { path: '/projetos', label: 'Projetos', icon: FolderKanban },
     { path: '/situacoes', label: 'Situações', icon: Tags },

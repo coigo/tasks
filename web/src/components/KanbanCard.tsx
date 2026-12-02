@@ -1,3 +1,4 @@
+import { nomeResponsavel } from '../utils/responsavel';
 import { Link } from "react-router-dom";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -63,7 +64,7 @@ export function KanbanCard({ tarefa }: KanbanCardProps) {
             </p>
             <div className="flex items-center justify-between">
                <span className="text-xs text-gray-500">
-                  {tarefa.responsavelNome}
+                  {nomeResponsavel(tarefa.responsavelNome)}
                </span>
             </div>
             <div className="mt-2"></div>

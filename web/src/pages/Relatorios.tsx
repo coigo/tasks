@@ -1,3 +1,4 @@
+import { nomeResponsavel } from '../utils/responsavel';
 import { useEffect, useState, useMemo } from 'react';
 import api from '../services/api';
 import { Card } from '../components/Card';
@@ -209,7 +210,7 @@ export function Relatorios() {
                   {tarefa.projetoNome} • {tarefa.tipoDescricao} • {tarefa.situacaoDescricao}
                 </p>
                 <p className="text-sm text-gray-500">
-                  Responsável: {tarefa.responsavelNome}
+                  Responsável: {nomeResponsavel(tarefa.responsavelNome)}
                   {tarefa.atualizadoEm && (
                     <>
                       {' '}• Última alteração:{' '}

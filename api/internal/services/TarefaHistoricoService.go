@@ -23,7 +23,15 @@ func (s *TarefaHistoricoService) ListarPorTarefa(ctx context.Context, tarefaID i
 }
 
 func (s *TarefaHistoricoService) Registrar(ctx context.Context, tarefaID, criadoPorID int32, campo string, valorAnterior, valorNovo *string) error {
-	var anterior, novo pgtype.Text
+	return s.RegistrarComMotivo(ctx, tarefaID, criadoPorID, campo, valorAnterior, valorNovo, nil)
+}
+
+// RegistrarComMotivo registra o histórico com um motivo opcional (nil = sem motivo).
+func (s *TarefaHistoricoService) RegistrarComMotivo(ctx context.Context, tarefaID, criadoPorID int32, campo string, valorAnterior, valorNovo, motivo *string) error {
+	var anterior, novo, motivoTexto pgtype.Text
+	if motivo != nil {
+		motivoTexto = pgtype.Text{String: *motivo, Valid: true}
+	}
 
 	if valorAnterior != nil {
 		anterior = pgtype.Text{String: *valorAnterior, Valid: true}
@@ -38,6 +46,7 @@ func (s *TarefaHistoricoService) Registrar(ctx context.Context, tarefaID, criado
 		ValorAnterior: anterior,
 		ValorNovo:     novo,
 		CriadoPorID:   criadoPorID,
+		Motivo:        motivoTexto,
 	})
 	return err
 }

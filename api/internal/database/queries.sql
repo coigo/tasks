@@ -125,15 +125,18 @@ SELECT COALESCE(MAX(numero), 0) FROM tarefas WHERE ano = $1;
 INSERT INTO tarefas (
     numero, ano, titulo, descricao, projeto_id,
     criado_por_id, responsavel_id, situacao_id, tipo_id,
-    inicio_previsto, prazo, tarefa_pai_id, pesquisa
+    inicio_previsto, prazo, tarefa_pai_id, pesquisa,
+    prioridade, complexidade
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, to_tsvector('portuguese', sqlc.arg(pesquisa)::text))
-RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, criado_em, atualizado_em, pesquisa;
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, to_tsvector('portuguese', sqlc.arg(pesquisa)::text),
+    COALESCE(sqlc.narg('prioridade')::text, 'media'), sqlc.narg('complexidade')::text)
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em, pesquisa;
 
 -- name: GetTarefaById :one
 SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
        t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
        t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
        t.criado_em, t.atualizado_em,
        p.nome AS projeto_nome,
        u_criado.nome AS criado_por_nome,
@@ -145,7 +148,7 @@ SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
 FROM tarefas t
 JOIN projetos p ON p.id = t.projeto_id
 JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
-JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
 WHERE t.id = $1 limit 1;
@@ -154,6 +157,7 @@ WHERE t.id = $1 limit 1;
 SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
        t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
        t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
        t.criado_em, t.atualizado_em,
        p.nome AS projeto_nome,
        u_criado.nome AS criado_por_nome,
@@ -190,9 +194,135 @@ SET titulo = $2,
     inicio_previsto = $8,
     prazo = $9,
     tarefa_pai_id = $10,
+    prioridade = COALESCE(sqlc.narg('prioridade')::text, prioridade),
+    complexidade = COALESCE(sqlc.narg('complexidade')::text, complexidade),
     atualizado_em = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, criado_em, atualizado_em;
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em;
+
+-- name: GetFilaConfiguracao :one
+SELECT id, situacao_em_andamento_id, situacao_disponivel_id, situacao_conclusao_id
+FROM fila_configuracao
+WHERE id = 1;
+
+-- name: UpdateFilaConfiguracao :one
+UPDATE fila_configuracao
+SET situacao_em_andamento_id = sqlc.narg('situacao_em_andamento_id'),
+    situacao_disponivel_id = sqlc.narg('situacao_disponivel_id'),
+    situacao_conclusao_id = sqlc.narg('situacao_conclusao_id')
+WHERE id = 1
+RETURNING id, situacao_em_andamento_id, situacao_disponivel_id, situacao_conclusao_id;
+
+-- name: ListFilaTarefas :many
+-- ordenar_por: 'prioridade' (padrao), 'antiguidade' ou 'projeto'.
+-- Desempate sempre por criado_em e id.
+SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
+       t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
+       t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
+       t.criado_em, t.atualizado_em,
+       p.nome AS projeto_nome,
+       u_criado.nome AS criado_por_nome,
+       u_resp.nome AS responsavel_nome,
+       s.descricao AS situacao_descricao,
+       s.encerra_tarefa AS situacao_encerra_tarefa,
+       s.cor AS situacao_cor,
+       tp.descricao AS tipo_descricao
+FROM tarefas t
+JOIN projetos p ON p.id = t.projeto_id
+JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
+JOIN tarefas_situacoes s ON s.id = t.situacao_id
+JOIN tarefas_tipo tp ON tp.id = t.tipo_id
+WHERE t.responsavel_id IS NULL
+  AND t.situacao_id = sqlc.arg('situacao_disponivel_id')::int
+  AND (sqlc.narg('projeto_id')::int IS NULL OR t.projeto_id = sqlc.narg('projeto_id')::int)
+ORDER BY
+  (CASE WHEN sqlc.arg('ordenar_por')::text = 'prioridade' THEN
+    CASE t.prioridade WHEN 'alta' THEN 3 WHEN 'media' THEN 2 ELSE 1 END
+  END) DESC NULLS LAST,
+  (CASE WHEN sqlc.arg('ordenar_por')::text = 'projeto' THEN p.nome END) ASC NULLS LAST,
+  t.criado_em ASC,
+  t.id ASC;
+
+-- name: GetTarefaAtualDoUsuario :one
+SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
+       t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
+       t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
+       t.criado_em, t.atualizado_em,
+       p.nome AS projeto_nome,
+       u_criado.nome AS criado_por_nome,
+       u_resp.nome AS responsavel_nome,
+       s.descricao AS situacao_descricao,
+       s.encerra_tarefa AS situacao_encerra_tarefa,
+       s.cor AS situacao_cor,
+       tp.descricao AS tipo_descricao
+FROM tarefas t
+JOIN projetos p ON p.id = t.projeto_id
+JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
+JOIN tarefas_situacoes s ON s.id = t.situacao_id
+JOIN tarefas_tipo tp ON tp.id = t.tipo_id
+WHERE t.responsavel_id = sqlc.arg('usuario_id')::int
+  AND t.situacao_id = sqlc.arg('situacao_em_andamento_id')::int
+ORDER BY t.assumida_em DESC NULLS LAST, t.id DESC
+LIMIT 1;
+
+-- name: AssumirTarefa :one
+UPDATE tarefas
+SET responsavel_id = sqlc.arg('usuario_id')::int,
+    situacao_id = sqlc.arg('situacao_em_andamento_id')::int,
+    assumida_em = CURRENT_TIMESTAMP,
+    atualizado_em = CURRENT_TIMESTAMP
+WHERE id = sqlc.arg('id')
+  AND responsavel_id IS NULL
+  AND situacao_id = sqlc.arg('situacao_disponivel_id')::int
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em;
+
+-- name: DevolverTarefa :one
+UPDATE tarefas
+SET responsavel_id = NULL,
+    situacao_id = sqlc.arg('situacao_disponivel_id')::int,
+    assumida_em = NULL,
+    atualizado_em = CURRENT_TIMESTAMP
+WHERE id = sqlc.arg('id')
+  AND responsavel_id = sqlc.arg('usuario_id')::int
+  AND situacao_id = sqlc.arg('situacao_em_andamento_id')::int
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em;
+
+-- name: ConcluirTarefa :one
+UPDATE tarefas
+SET situacao_id = sqlc.arg('situacao_conclusao_id')::int,
+    atualizado_em = CURRENT_TIMESTAMP
+WHERE id = sqlc.arg('id')
+  AND responsavel_id = sqlc.arg('usuario_id')::int
+  AND situacao_id = sqlc.arg('situacao_em_andamento_id')::int
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em;
+
+-- name: ListHistoricoConclusoesHoje :many
+SELECT t.id, t.titulo, t.projeto_id, p.nome AS projeto_nome, t.atualizado_em AS concluida_em
+FROM tarefas t
+JOIN projetos p ON p.id = t.projeto_id
+WHERE t.responsavel_id = sqlc.arg('usuario_id')::int
+  AND t.situacao_id = sqlc.arg('situacao_conclusao_id')::int
+  AND t.atualizado_em >= CURRENT_DATE
+  AND t.atualizado_em < CURRENT_DATE + INTERVAL '1 day'
+ORDER BY t.atualizado_em DESC, t.id DESC;
+
+-- name: CreateTarefaRapida :one
+INSERT INTO tarefas (
+    numero, ano, titulo, descricao, projeto_id,
+    criado_por_id, responsavel_id, situacao_id, tipo_id,
+    prioridade, complexidade, pesquisa
+)
+VALUES (
+    sqlc.arg('numero'), sqlc.arg('ano'), sqlc.arg('titulo'), sqlc.narg('descricao'), sqlc.arg('projeto_id'),
+    sqlc.arg('criado_por_id'), NULL, sqlc.arg('situacao_disponivel_id')::int, sqlc.arg('tipo_id'),
+    COALESCE(sqlc.narg('prioridade')::text, 'media'), sqlc.narg('complexidade')::text,
+    to_tsvector('portuguese', sqlc.arg('pesquisa')::text)
+)
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em;
 
 -- name: UpdateSituacaoTarefa :exec
 UPDATE tarefas
@@ -225,12 +355,12 @@ GROUP BY u.id, u.nome
 ORDER BY u.nome;
 
 -- name: CreateTarefaHistorico :one
-INSERT INTO tarefas_historico (tarefa_id, campo, valor_anterior, valor_novo, criado_por_id)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, tarefa_id, campo, valor_anterior, valor_novo, criado_por_id, criado_em, atualizado_em;
+INSERT INTO tarefas_historico (tarefa_id, campo, valor_anterior, valor_novo, criado_por_id, motivo)
+VALUES ($1, $2, $3, $4, $5, sqlc.narg('motivo')::text)
+RETURNING id, tarefa_id, campo, valor_anterior, valor_novo, criado_por_id, criado_em, atualizado_em, motivo;
 
 -- name: ListTarefaHistoricoByTarefa :many
-SELECT h.id, h.tarefa_id, h.campo, h.valor_anterior, h.valor_novo, h.criado_por_id, h.criado_em, h.atualizado_em,
+SELECT h.id, h.tarefa_id, h.campo, h.valor_anterior, h.valor_novo, h.criado_por_id, h.criado_em, h.atualizado_em, h.motivo,
        u.nome AS criado_por_nome
 FROM tarefas_historico h
 JOIN usuarios u ON u.id = h.criado_por_id
@@ -258,6 +388,7 @@ DELETE FROM tarefas_anexos WHERE id = $1;
 SELECT DISTINCT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
        t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
        t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
        t.criado_em, t.atualizado_em,
        p.nome AS projeto_nome,
        u_criado.nome AS criado_por_nome,
@@ -269,7 +400,7 @@ SELECT DISTINCT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
 FROM tarefas t
 JOIN projetos p ON p.id = t.projeto_id
 JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
-JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
 JOIN tarefas_historico h ON h.tarefa_id = t.id
@@ -281,6 +412,7 @@ ORDER BY t.atualizado_em DESC;
 SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
        t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
        t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
        t.criado_em, t.atualizado_em,
        p.nome AS projeto_nome,
        u_criado.nome AS criado_por_nome,
@@ -292,7 +424,7 @@ SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
 FROM tarefas t
 JOIN projetos p ON p.id = t.projeto_id
 JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
-JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
 WHERE t.tarefa_pai_id = sqlc.arg(tarefa_pai_id)

@@ -68,7 +68,27 @@ type ITarefaRepository interface {
 	CountTarefasAbertasNoPeriodo(ctx context.Context, arg repository.CountTarefasAbertasNoPeriodoParams) (int64, error)
 	CountTarefasEncerradasNoPeriodo(ctx context.Context, arg repository.CountTarefasEncerradasNoPeriodoParams) (int64, error)
 	ListSubtarefasByTarefaPai(ctx context.Context, tarefaPaiID pgtype.Int4) ([]repository.ListSubtarefasByTarefaPaiRow, error)
+
+	// fila de tarefas
+	ListFilaTarefas(ctx context.Context, arg repository.ListFilaTarefasParams) ([]repository.ListFilaTarefasRow, error)
+	AssumirTarefa(ctx context.Context, arg repository.AssumirTarefaParams) (repository.AssumirTarefaRow, error)
+	DevolverTarefa(ctx context.Context, arg repository.DevolverTarefaParams) (repository.DevolverTarefaRow, error)
+	ConcluirTarefa(ctx context.Context, arg repository.ConcluirTarefaParams) (repository.ConcluirTarefaRow, error)
+	GetTarefaAtualDoUsuario(ctx context.Context, arg repository.GetTarefaAtualDoUsuarioParams) (repository.GetTarefaAtualDoUsuarioRow, error)
+	ListHistoricoConclusoesHoje(ctx context.Context, arg repository.ListHistoricoConclusoesHojeParams) ([]repository.ListHistoricoConclusoesHojeRow, error)
+	CreateTarefaRapida(ctx context.Context, arg repository.CreateTarefaRapidaParams) (repository.CreateTarefaRapidaRow, error)
 }
+
+type IFilaConfiguracaoRepository interface {
+	GetFilaConfiguracao(ctx context.Context) (repository.FilaConfiguracao, error)
+	UpdateFilaConfiguracao(ctx context.Context, arg repository.UpdateFilaConfiguracaoParams) (repository.FilaConfiguracao, error)
+}
+
+// Garante em tempo de compilação que o código gerado pelo sqlc implementa os ports da fila.
+var (
+	_ ITarefaRepository           = (*repository.Queries)(nil)
+	_ IFilaConfiguracaoRepository = (*repository.Queries)(nil)
+)
 
 type ITarefaHistoricoRepository interface {
 	CreateTarefaHistorico(ctx context.Context, arg repository.CreateTarefaHistoricoParams) (repository.TarefasHistorico, error)

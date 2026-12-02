@@ -10,7 +10,7 @@ interface TarefaApi {
   situacaoCor?: string;
   situacaoEncerraTarefa?: boolean;
   tipoDescricao: string;
-  responsavelNome: string;
+  responsavelNome: string | null;
   projetoNome: string;
   prazo?: string | null;
   tarefaPaiId?: number | null;

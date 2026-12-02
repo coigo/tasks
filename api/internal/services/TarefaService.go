@@ -19,6 +19,44 @@ type TarefaService struct {
 	historicoService  *TarefaHistoricoService
 }
 
+// AtributosFila agrupa os atributos opcionais usados pela fila de tarefas.
+type AtributosFila struct {
+	Prioridade        *string
+	Complexidade      *string
+}
+
+const prioridadePadrao = "media"
+
+func nivelValido(v string) bool {
+	return v == "baixa" || v == "media" || v == "alta"
+}
+
+// validarAtributosFila valida os atributos e devolve os valores prontos para persistir.
+// Prioridade ausente vira "media" quando aplicarPadrao e verdadeiro; caso contrario
+// permanece nula (a query de edicao mantem o valor atual).
+func validarAtributosFila(a AtributosFila, aplicarPadrao bool) (pgtype.Text, pgtype.Text, error) {
+	var prioridade, complexidade pgtype.Text
+
+	if a.Prioridade != nil && *a.Prioridade != "" {
+		if !nivelValido(*a.Prioridade) {
+			return prioridade, complexidade, fmt.Errorf("prioridade invalida: use baixa, media ou alta")
+		}
+		prioridade = pgtype.Text{String: *a.Prioridade, Valid: true}
+	} else if aplicarPadrao {
+		prioridade = pgtype.Text{String: prioridadePadrao, Valid: true}
+	}
+
+
+	if a.Complexidade != nil && *a.Complexidade != "" {
+		if !nivelValido(*a.Complexidade) {
+			return prioridade, complexidade, fmt.Errorf("complexidade invalida: use baixa, media ou alta")
+		}
+		complexidade = pgtype.Text{String: *a.Complexidade, Valid: true}
+	}
+
+	return prioridade, complexidade, nil
+}
+
 func NewTarefaService(repo ports.ITarefaRepository, projeto ports.IProjetoRepository, situacao ports.ITarefaSituacaoRepository, usuario ports.IUsuarioRepository, historico *TarefaHistoricoService) *TarefaService {
 	return &TarefaService{
 		tarefaRepository:   repo,
@@ -29,7 +67,12 @@ func NewTarefaService(repo ports.ITarefaRepository, projeto ports.IProjetoReposi
 	}
 }
 
-func (s *TarefaService) Criar(ctx context.Context, titulo, descricao string, projetoID, criadoPorID, responsavelID, situacaoID, tipoID int32, inicioPrevisto, prazo *string, tarefaPaiID *int32) (*repository.CreateTarefaRow, error) {
+func (s *TarefaService) Criar(ctx context.Context, titulo, descricao string, projetoID, criadoPorID, responsavelID, situacaoID, tipoID int32, inicioPrevisto, prazo *string, tarefaPaiID *int32, atributos AtributosFila) (*repository.CreateTarefaRow, error) {
+
+	prioridadeParam, complexidadeParam, err := validarAtributosFila(atributos, true)
+	if err != nil {
+		return nil, err
+	}
 
 	projeto, err := s.projetoRepository.GetProjetoById(ctx, projetoID)
 	if (err != nil) {
@@ -117,13 +160,15 @@ func (s *TarefaService) Criar(ctx context.Context, titulo, descricao string, pro
 		Descricao:      descricaoText,
 		ProjetoID:      projetoID,
 		CriadoPorID:    criadoPorID,
-		ResponsavelID:  responsavelID,
+		ResponsavelID:  pgtype.Int4{Int32: responsavelID, Valid: responsavelID > 0},
 		SituacaoID:     situacaoID,
 		TipoID:         tipoID,
 		InicioPrevisto: inicioPrevistoDate,
 		Prazo:          prazoDate,
 		TarefaPaiID:    tarefaPaiParam,
 		Pesquisa: 		textoPesquisa,
+		Prioridade:        prioridadeParam,
+		Complexidade:      complexidadeParam,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao criar tarefa: %w", err)
@@ -155,9 +200,14 @@ func (s *TarefaService) ListarSubtarefas(ctx context.Context, tarefaPaiID int32)
 	return s.tarefaRepository.ListSubtarefasByTarefaPai(ctx, pgtype.Int4{Int32: tarefaPaiID, Valid: true})
 }
 
-func (s *TarefaService) Atualizar(ctx context.Context, id int32, titulo, descricao string, projetoID, responsavelID, situacaoID, tipoID int32, inicioPrevisto, prazo *string, tarefaPaiID *int32, criadoPorID int32) (*repository.UpdateTarefaRow, error) {
+func (s *TarefaService) Atualizar(ctx context.Context, id int32, titulo, descricao string, projetoID, responsavelID, situacaoID, tipoID int32, inicioPrevisto, prazo *string, tarefaPaiID *int32, criadoPorID int32, atributos AtributosFila) (*repository.UpdateTarefaRow, error) {
 	if titulo == "" {
 		return nil, fmt.Errorf("titulo e obrigatorio")
+	}
+
+	prioridadeParam, complexidadeParam, err := validarAtributosFila(atributos, false)
+	if err != nil {
+		return nil, err
 	}
 
 	if prazo != nil && inicioPrevisto != nil {
@@ -188,7 +238,11 @@ func (s *TarefaService) Atualizar(ctx context.Context, id int32, titulo, descric
 
 	descricaoChanged := tarefaAtual.Descricao.String != descricao
 	situacaoChanged := tarefaAtual.SituacaoID != situacaoID
-	responsavelChanged := tarefaAtual.ResponsavelID != responsavelID
+	var responsavelAtualID int32
+	if tarefaAtual.ResponsavelID.Valid {
+		responsavelAtualID = tarefaAtual.ResponsavelID.Int32
+	}
+	responsavelChanged := responsavelAtualID != responsavelID
 
 	var inicioPrevistoDate pgtype.Date
 	if inicioPrevisto != nil {
@@ -216,12 +270,14 @@ func (s *TarefaService) Atualizar(ctx context.Context, id int32, titulo, descric
 		Titulo:         titulo,
 		Descricao:      pgtype.Text{String: descricao, Valid: descricao != ""},
 		ProjetoID:      projetoID,
-		ResponsavelID:  responsavelID,
+		ResponsavelID:  pgtype.Int4{Int32: responsavelID, Valid: responsavelID > 0},
 		SituacaoID:     situacaoID,
 		TipoID:         tipoID,
 		InicioPrevisto: inicioPrevistoDate,
 		Prazo:          prazoDate,
 		TarefaPaiID:    tarefaPaiParam,
+		Prioridade:        prioridadeParam,
+		Complexidade:      complexidadeParam,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao atualizar tarefa: %w", err)
@@ -236,9 +292,17 @@ func (s *TarefaService) Atualizar(ctx context.Context, id int32, titulo, descric
 		s.historicoService.Registrar(ctx, id, criadoPorID, "situacao", &situacaoAnterior.Descricao, &situacaoNova.Descricao)
 	}
 	if responsavelChanged {
-		responsavelAnterior, _ := s.usuarioRepository.GetUsuarioById(ctx, tarefaAtual.ResponsavelID)
-		responsavelNovo, _ := s.usuarioRepository.GetUsuarioById(ctx, responsavelID)
-		s.historicoService.Registrar(ctx, id, criadoPorID, "responsavel", &responsavelAnterior.Nome, &responsavelNovo.Nome)
+		var nomeAnterior *string
+		if tarefaAtual.ResponsavelID.Valid {
+			responsavelAnterior, _ := s.usuarioRepository.GetUsuarioById(ctx, tarefaAtual.ResponsavelID.Int32)
+			nomeAnterior = &responsavelAnterior.Nome
+		}
+		var nomeNovo *string
+		if responsavelID > 0 {
+			responsavelNovo, _ := s.usuarioRepository.GetUsuarioById(ctx, responsavelID)
+			nomeNovo = &responsavelNovo.Nome
+		}
+		s.historicoService.Registrar(ctx, id, criadoPorID, "responsavel", nomeAnterior, nomeNovo)
 	}
 
 	return &tarefa, nil

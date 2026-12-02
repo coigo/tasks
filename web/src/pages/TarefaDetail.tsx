@@ -1,3 +1,4 @@
+import { nomeResponsavel } from '../utils/responsavel';
 import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -77,7 +78,7 @@ export function TarefaDetail() {
       titulo: data.titulo,
       descricao: data.descricao || '',
       projetoId: String(data.projetoId),
-      responsavelId: String(data.responsavelId),
+      responsavelId: data.responsavelId != null ? String(data.responsavelId) : '',
       situacaoId: String(data.situacaoId),
       tipoId: String(data.tipoId),
       inicioPrevisto: data.inicioPrevisto || '',
@@ -90,7 +91,7 @@ export function TarefaDetail() {
       titulo: '',
       descricao: '',
       projetoId: String(data?.projetoId ?? tarefa?.projetoId),
-      responsavelId: String(data?.responsavelId ?? tarefa?.responsavelId),
+      responsavelId: String(data?.responsavelId ?? tarefa?.responsavelId ?? ''),
       situacaoId: String(data?.situacaoId ?? tarefa?.situacaoId),
       tipoId: String(data?.tipoId ?? tarefa?.tipoId),
       inicioPrevisto: '',
@@ -314,7 +315,7 @@ export function TarefaDetail() {
                 </div>
                 <div>
                   <dt className="text-sm font-medium text-gray-500">Responsável</dt>
-                  <dd className="mt-1 text-sm text-gray-900">{tarefa?.responsavelNome}</dd>
+                  <dd className="mt-1 text-sm text-gray-900">{nomeResponsavel(tarefa?.responsavelNome)}</dd>
                 </div>
                 <div>
                   <dt className="text-sm font-medium text-gray-500">Tipo</dt>
@@ -459,7 +460,7 @@ export function TarefaDetail() {
                           #{subtarefa.numero}/{subtarefa.ano} {subtarefa.titulo}
                         </p>
                         <p className="text-xs text-gray-500">
-                          Responsável: {subtarefa.responsavelNome}
+                          Responsável: {nomeResponsavel(subtarefa.responsavelNome)}
                         </p>
                       </div>
                       <span

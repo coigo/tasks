@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -84,7 +85,12 @@ export function TarefaSituacoes() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Situações</h1>
-        <p className="text-gray-500">Gerencie as situações das tarefas</p>
+        <p className="text-gray-500">
+          Gerencie as situações das tarefas.{' '}
+          <Link to="/configuracao-fila" className="text-primary hover:underline">
+            Configuração da Fila
+          </Link>
+        </p>
       </div>
 
       <Card title={editando ? 'Editar situação' : 'Nova situação'}>
