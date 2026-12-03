@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "tasks",
+      "credentials": [
+        { "accessKey": "tasks", "secretKey": "taskstasks" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
