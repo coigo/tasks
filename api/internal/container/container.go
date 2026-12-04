@@ -3,10 +3,22 @@ package container
 import (
 	"context"
 	"tasks/internal/config"
-	"tasks/internal/handlers"
+	authhandler "tasks/internal/domain/auth/handler"
+	authrepository "tasks/internal/domain/auth/repository"
+	authservice "tasks/internal/domain/auth/service"
+	filahandler "tasks/internal/domain/fila/handler"
+	filarepository "tasks/internal/domain/fila/repository"
+	filaservice "tasks/internal/domain/fila/service"
+	projetohandler "tasks/internal/domain/projetos/handler"
+	projetorepository "tasks/internal/domain/projetos/repository"
+	projetoservice "tasks/internal/domain/projetos/service"
+	tarefahandler "tasks/internal/domain/tarefas/handler"
+	tarefarepository "tasks/internal/domain/tarefas/repository"
+	tarefaservice "tasks/internal/domain/tarefas/service"
+	usuariohandler "tasks/internal/domain/usuarios/handler"
+	usuariorepository "tasks/internal/domain/usuarios/repository"
+	usuarioservice "tasks/internal/domain/usuarios/service"
 	"tasks/internal/llm"
-	"tasks/internal/repository"
-	"tasks/internal/services"
 	"tasks/internal/storage"
 
 	"github.com/gin-gonic/gin"
@@ -20,7 +32,11 @@ type ContainerConfig struct {
 }
 
 func New(ctx context.Context, cfg *ContainerConfig) error {
-	db := repository.New(cfg.Pool)
+	authDB := authrepository.New(cfg.Pool)
+	usuariosDB := usuariorepository.New(cfg.Pool)
+	projetosDB := projetorepository.New(cfg.Pool)
+	tarefasDB := tarefarepository.New(cfg.Pool)
+	filaDB := filarepository.New(cfg.Pool)
 
 	s3Storage, err := storage.NewS3Storage(ctx, storage.S3StorageConfig{
 		Endpoint:  cfg.Config.S3Endpoint,
@@ -58,53 +74,53 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 	
 	llmProvider := llm.NewLLMProvider(ctx, llm.OpenAiConfig{BasePrompt: prompt})
 	
-	authService := services.NewAuthService(db)
-	usuarioService := services.NewUsuarioService(db, authService)
-	projetoService := services.NewProjetoService(db, *llmProvider)
-	tarefaSituacaoService := services.NewTarefaSituacaoService(db)
-	tarefaTipoService := services.NewTarefaTipoService(db)
-	tarefaHistoricoService := services.NewTarefaHistoricoService(db)
-	tarefaService := services.NewTarefaService(db, db, db, db, tarefaHistoricoService)
-	tarefaAnexoService := services.NewTarefaAnexoService(db, s3Storage)
-	relatorioService := services.NewRelatorioService(db)
-	filaConfiguracaoService := services.NewFilaConfiguracaoService(db, db)
+	authService := authservice.NewAuthService(authDB)
+	usuarioService := usuarioservice.NewUsuarioService(usuariosDB, authService)
+	projetoService := projetoservice.NewProjetoService(projetosDB, *llmProvider)
+	tarefaSituacaoService := tarefaservice.NewTarefaSituacaoService(tarefasDB)
+	tarefaTipoService := tarefaservice.NewTarefaTipoService(tarefasDB)
+	tarefaHistoricoService := tarefaservice.NewTarefaHistoricoService(tarefasDB)
+	tarefaService := tarefaservice.NewTarefaService(tarefasDB, tarefasDB, tarefasDB, tarefasDB, tarefaHistoricoService)
+	tarefaAnexoService := tarefaservice.NewTarefaAnexoService(tarefasDB, s3Storage)
+	relatorioService := tarefaservice.NewRelatorioService(tarefasDB)
+	filaConfiguracaoService := filaservice.NewFilaConfiguracaoService(filaDB, filaDB)
 
-	filaService := services.NewFilaService(db, db, db, db, db, db, tarefaHistoricoService)
+	filaService := filaservice.NewFilaService(filaDB, filaDB, filaDB, filaDB, filaDB, filaDB, tarefaHistoricoService)
 
 	if err := usuarioService.SeedAdmin(ctx); err != nil {
 		return err
 	}
 
-	handlers.NewAuthHandler(handlers.AuthHandlerConfig{
+	authhandler.NewAuthHandler(authhandler.AuthHandlerConfig{
 		Router:      cfg.Router,
 		AuthService: authService,
 	})
 
-	handlers.NewUsuarioHandler(handlers.UsuarioHandlerConfig{
+	usuariohandler.NewUsuarioHandler(usuariohandler.UsuarioHandlerConfig{
 		Router:  cfg.Router,
 		Service: usuarioService,
 		Auth:    authService,
 	})
 
-	handlers.NewProjetoHandler(handlers.ProjetoHandlerConfig{
+	projetohandler.NewProjetoHandler(projetohandler.ProjetoHandlerConfig{
 		Router:  cfg.Router,
 		Service: projetoService,
 		Auth:    authService,
 	})
 
-	handlers.NewTarefaSituacaoHandler(handlers.TarefaSituacaoHandlerConfig{
+	tarefahandler.NewTarefaSituacaoHandler(tarefahandler.TarefaSituacaoHandlerConfig{
 		Router:  cfg.Router,
 		Service: tarefaSituacaoService,
 		Auth:    authService,
 	})
 
-	handlers.NewTarefaTipoHandler(handlers.TarefaTipoHandlerConfig{
+	tarefahandler.NewTarefaTipoHandler(tarefahandler.TarefaTipoHandlerConfig{
 		Router:  cfg.Router,
 		Service: tarefaTipoService,
 		Auth:    authService,
 	})
 
-	handlers.NewTarefaHandler(handlers.TarefaHandlerConfig{
+	tarefahandler.NewTarefaHandler(tarefahandler.TarefaHandlerConfig{
 		Router:         cfg.Router,
 		Service:        tarefaService,
 		AnexoService:   tarefaAnexoService,
@@ -112,32 +128,32 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 		Auth:           authService,
 	})
 
-	handlers.NewTarefaHistoricoHandler(handlers.TarefaHistoricoHandlerConfig{
+	tarefahandler.NewTarefaHistoricoHandler(tarefahandler.TarefaHistoricoHandlerConfig{
 		Router:  cfg.Router,
 		Service: tarefaHistoricoService,
 		Auth:    authService,
 	})
 
-	handlers.NewTarefaAnexoHandler(handlers.TarefaAnexoHandlerConfig{
+	tarefahandler.NewTarefaAnexoHandler(tarefahandler.TarefaAnexoHandlerConfig{
 		Router:  cfg.Router,
 		Service: tarefaAnexoService,
 		Auth:    authService,
 	})
 
-	handlers.NewRelatorioHandler(handlers.RelatorioHandlerConfig{
+	tarefahandler.NewRelatorioHandler(tarefahandler.RelatorioHandlerConfig{
 		Router:           cfg.Router,
 		TarefaService:    tarefaService,
 		RelatorioService: relatorioService,
 		Auth:             authService,
 	})
 
-	handlers.NewFilaConfiguracaoHandler(handlers.FilaConfiguracaoHandlerConfig{
+	filahandler.NewFilaConfiguracaoHandler(filahandler.FilaConfiguracaoHandlerConfig{
 		Router:  cfg.Router,
 		Service: filaConfiguracaoService,
 		Auth:    authService,
 	})
 
-	handlers.NewFilaHandler(handlers.FilaHandlerConfig{
+	filahandler.NewFilaHandler(filahandler.FilaHandlerConfig{
 		Router:  cfg.Router,
 		Service: filaService,
 		Auth:    authService,

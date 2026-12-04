@@ -3,12 +3,12 @@ package middleware
 import (
 	"net/http"
 	"strings"
-	"tasks/internal/services"
+	authservice "tasks/internal/domain/auth/service"
 
 	"github.com/gin-gonic/gin"
 )
 
-func AuthMiddleware(authService *services.AuthService) gin.HandlerFunc {
+func AuthMiddleware(authService *authservice.AuthService) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		authHeader := ctx.GetHeader("Authorization")
 		if authHeader == "" {

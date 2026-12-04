@@ -30,13 +30,16 @@ docker compose up -d       # Start PostgreSQL (port 5433) and MinIO (port 9000)
 
 ## Architecture Notes
 
-### Backend Layers
-- `handlers/` — HTTP handlers (Gin)
-- `services/` — Business logic, depend on interfaces in `repository/ports/`
-- `repository/` — Database queries via sqlc-generated code
-- `models/` — GORM models
-- `database/queries.sql` — sqlc query definitions (run `sqlc generate` after editing)
-- `database/migrations/` — Goose migrations
+### Backend Structure (by domain, layers inside each domain)
+Code lives in `api/internal/domain/<dominio>/` with domains `auth`, `usuarios`, `projetos`, `tarefas` (situação, tipo, histórico, anexo, relatório), `fila` and `mcp`. Each domain has three Go packages:
+- `handler/` — HTTP handlers (Gin), `*Handler.go`
+- `service/` — Business logic, `*Service.go`
+- `repository/` — `queries.sql`, the sqlc-generated code (`db.go`, `models.go`, `queries.sql.go`, `copyfrom.go`) and `ports.go` (hand-written interfaces the domain's services depend on, implemented by the generated `Queries`)
+- Dependency direction: `handler` -> `service` -> `repository`. Handlers never touch the repository.
+- A domain never uses another domain's repository. If it needs a lookup (e.g. `GetProjetoById`), it declares its own copy of the query in its `repository/queries.sql`. Types are intentionally duplicated per domain.
+- A domain may import another domain's `service` (e.g. `fila` uses `tarefas/service`, everything uses `auth/service`). Cross-domain imports use aliases like `authservice`. Avoid import cycles.
+- Shared: `models/` (GORM), `middleware/`, `utils/`, `llm/`, `storage/`, `config/`, `container/` (wiring)
+- `database/migrations/` — Goose migrations (single schema shared by all sqlc blocks)
 
 ### Frontend Structure
 - `pages/` — Route components
@@ -46,8 +49,9 @@ docker compose up -d       # Start PostgreSQL (port 5433) and MinIO (port 9000)
 - `constants/` — App constants (e.g., `coresSituacao.ts` for situation colors)
 
 ### Generated Code
-- `api/internal/repository/queries.sql.go` — sqlc generates this from `queries.sql`
-- Do NOT edit `queries.sql.go` manually; edit `queries.sql` and run `sqlc generate`
+- `api/internal/domain/<dominio>/repository/{db,models,queries.sql,copyfrom}.go` — sqlc generates these from the domain's `repository/queries.sql` (config in `api/sqlc.yaml`, one block per domain)
+- Do NOT edit generated files manually; edit the domain's `repository/queries.sql` and run `sqlc generate`
+- New domain with queries: add a block to `api/sqlc.yaml`
 
 ## Critical Conventions
 
@@ -67,7 +71,7 @@ docker compose up -d       # Start PostgreSQL (port 5433) and MinIO (port 9000)
 ## Common Issues
 
 ### Build Failures After DB Changes
-If you modify `queries.sql`, regenerate:
+If you modify a domain `queries.sql`, regenerate:
 ```bash
 cd api && go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate
 ```
