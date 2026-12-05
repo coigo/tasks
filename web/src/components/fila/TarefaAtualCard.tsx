@@ -1,21 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../Button';
-import { Card } from '../Card';
+import { DescricaoHtml } from './DescricaoHtml';
 import { useTempoDecorrido } from '../../hooks/useTempoDecorrido';
 import type { TarefaAtualView } from '../../schemas/fila';
+import { formatarPrazo } from '../../utils/fila';
 
 interface TarefaAtualCardProps {
-  tarefa: TarefaAtualView | null;
+  tarefa: TarefaAtualView;
   onConcluir: (id: number) => void;
   onDevolver: (id: number, motivo?: string) => void;
   concluindo?: boolean;
   devolvendo?: boolean;
-}
-
-function formatarPrazo(prazo: string): string {
-  const [ano, mes, dia] = prazo.slice(0, 10).split('-');
-  return ano && mes && dia ? `${dia}/${mes}/${ano}` : prazo;
 }
 
 function Cronometro({ assumidaEm }: { assumidaEm: string }) {
@@ -37,16 +33,6 @@ export function TarefaAtualCard({
   const [confirmandoDevolucao, setConfirmandoDevolucao] = useState(false);
   const [motivo, setMotivo] = useState('');
 
-  if (!tarefa) {
-    return (
-      <Card title="Minha tarefa atual">
-        <p className="text-gray-500">
-          Você não está com nenhuma tarefa. Escolha uma da fila para começar.
-        </p>
-      </Card>
-    );
-  }
-
   const ocupado = concluindo || devolvendo;
 
   const confirmarDevolucao = () => {
@@ -57,13 +43,12 @@ export function TarefaAtualCard({
   };
 
   return (
-    <Card
-      title="Minha tarefa atual"
-      action={tarefa.assumidaEm ? <Cronometro assumidaEm={tarefa.assumidaEm} /> : undefined}
-    >
-      <div className="space-y-3">
+    <article className="space-y-3">
         <div>
-          <h3 className="text-xl font-semibold text-gray-900 break-words">{tarefa.titulo}</h3>
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-xl font-semibold text-gray-900 break-words">{tarefa.titulo}</h3>
+            {tarefa.assumidaEm && <Cronometro assumidaEm={tarefa.assumidaEm} />}
+          </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 mt-1">
             <span>Projeto: {tarefa.projetoNome}</span>
             {tarefa.tipoDescricao && <span>Tipo: {tarefa.tipoDescricao}</span>}
@@ -72,16 +57,16 @@ export function TarefaAtualCard({
         </div>
 
         {tarefa.descricao && (
-          <p className="text-gray-700 whitespace-pre-wrap break-words">{tarefa.descricao}</p>
+          <DescricaoHtml html={tarefa.descricao} className="text-gray-700" />
         )}
 
         {confirmandoDevolucao ? (
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-gray-700" htmlFor="motivo-devolucao">
+            <label className="block text-sm font-medium text-gray-700" htmlFor={`motivo-devolucao-${tarefa.id}`}>
               Motivo (opcional)
             </label>
             <textarea
-              id="motivo-devolucao"
+              id={`motivo-devolucao-${tarefa.id}`}
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
               rows={2}
@@ -113,7 +98,6 @@ export function TarefaAtualCard({
             </Link>
           </div>
         )}
-      </div>
-    </Card>
+    </article>
   );
 }

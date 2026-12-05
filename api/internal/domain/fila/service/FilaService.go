@@ -85,16 +85,24 @@ func (s *FilaService) carregarConfiguracao(ctx context.Context) (*ConfiguracaoFi
 	}, nil
 }
 
-// Listar retorna as tarefas disponíveis. ordenarPor vazio equivale a "prioridade";
-// projetoID <= 0 significa sem filtro de projeto. Inclui também as tarefas já atribuídas a usuarioID.
-func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]repository.ListFilaTarefasRow, error) {
+// normalizarOrdenacao aplica o padrão "prioridade" e rejeita critérios desconhecidos.
+func normalizarOrdenacao(ordenarPor string) (string, error) {
 	if ordenarPor == "" {
-		ordenarPor = OrdenacaoPrioridade
+		return OrdenacaoPrioridade, nil
 	}
 	switch ordenarPor {
 	case OrdenacaoPrioridade, OrdenacaoAntiguidade, OrdenacaoProjeto:
-	default:
-		return nil, fmt.Errorf("%w: criterio de ordenacao %q nao suportado (use prioridade, antiguidade ou projeto)", utils.ErrParametroInvalido, ordenarPor)
+		return ordenarPor, nil
+	}
+	return "", fmt.Errorf("%w: criterio de ordenacao %q nao suportado (use prioridade, antiguidade ou projeto)", utils.ErrParametroInvalido, ordenarPor)
+}
+
+// Listar retorna as tarefas disponíveis. ordenarPor vazio equivale a "prioridade";
+// projetoID <= 0 significa sem filtro de projeto. Inclui também as tarefas já atribuídas a usuarioID.
+func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]repository.ListFilaTarefasRow, error) {
+	ordenarPor, err := normalizarOrdenacao(ordenarPor)
+	if err != nil {
+		return nil, err
 	}
 
 	cfg, err := s.carregarConfiguracao(ctx)
@@ -114,23 +122,48 @@ func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor st
 	return tarefas, nil
 }
 
-// TarefaAtual retorna a tarefa em andamento do usuário, ou nil quando não há.
-func (s *FilaService) TarefaAtual(ctx context.Context, usuarioID int32) (*repository.GetTarefaAtualDoUsuarioRow, error) {
+// ListarDeOutros retorna, somente para consulta, as tarefas em andamento de outros usuários.
+// Mesmos parâmetros de Listar.
+func (s *FilaService) ListarDeOutros(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]repository.ListFilaTarefasDeOutrosRow, error) {
+	ordenarPor, err := normalizarOrdenacao(ordenarPor)
+	if err != nil {
+		return nil, err
+	}
+
 	cfg, err := s.carregarConfiguracao(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tarefa, err := s.tarefaRepository.GetTarefaAtualDoUsuario(ctx, repository.GetTarefaAtualDoUsuarioParams{
+
+	tarefas, err := s.tarefaRepository.ListFilaTarefasDeOutros(ctx, repository.ListFilaTarefasDeOutrosParams{
+		UsuarioID:             usuarioID,
+		SituacaoEmAndamentoID: cfg.EmAndamentoID,
+		ProjetoID:             pgtype.Int4{Int32: projetoID, Valid: projetoID > 0},
+		OrdenarPor:            ordenarPor,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("erro ao listar tarefas de outros usuarios: %w", err)
+	}
+	return tarefas, nil
+}
+
+// TarefasAtuais retorna as tarefas em andamento do usuário, da mais antiga para a mais recente (nunca nil).
+func (s *FilaService) TarefasAtuais(ctx context.Context, usuarioID int32) ([]repository.ListTarefasAtuaisDoUsuarioRow, error) {
+	cfg, err := s.carregarConfiguracao(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tarefas, err := s.tarefaRepository.ListTarefasAtuaisDoUsuario(ctx, repository.ListTarefasAtuaisDoUsuarioParams{
 		UsuarioID:             usuarioID,
 		SituacaoEmAndamentoID: cfg.EmAndamentoID,
 	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("erro ao buscar tarefa atual: %w", err)
+		return nil, fmt.Errorf("erro ao buscar tarefas atuais: %w", err)
 	}
-	return &tarefa, nil
+	if tarefas == nil {
+		tarefas = []repository.ListTarefasAtuaisDoUsuarioRow{}
+	}
+	return tarefas, nil
 }
 
 // HistoricoHoje retorna as tarefas concluídas hoje pelo usuário (nunca nil).
@@ -252,19 +285,11 @@ func (s *FilaService) registrarMudancaSituacao(ctx context.Context, tarefaID, us
 	_ = s.historicoService.RegistrarComMotivo(ctx, tarefaID, usuarioID, "situacao", &anterior.Descricao, &nova.Descricao, motivo)
 }
 
-// Assumir atribui atomicamente uma tarefa disponível ao usuário.
+// Assumir atribui atomicamente uma tarefa disponível ao usuário. O usuário pode ter várias tarefas em andamento.
 func (s *FilaService) Assumir(ctx context.Context, tarefaID, usuarioID int32) (*repository.AssumirTarefaRow, error) {
 	cfg, err := s.carregarConfiguracao(ctx)
 	if err != nil {
 		return nil, err
-	}
-
-	atual, err := s.TarefaAtual(ctx, usuarioID)
-	if err != nil {
-		return nil, err
-	}
-	if atual != nil {
-		return nil, utils.ErrUsuarioJaPossuiTarefaAtual
 	}
 
 	tarefa, err := s.tarefaRepository.AssumirTarefa(ctx, repository.AssumirTarefaParams{

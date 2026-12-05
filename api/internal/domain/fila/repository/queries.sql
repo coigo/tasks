@@ -43,7 +43,39 @@ ORDER BY
   t.criado_em ASC,
   t.id ASC;
 
--- name: GetTarefaAtualDoUsuario :one
+-- name: ListFilaTarefasDeOutros :many
+-- Tarefas em andamento de outros usuarios (somente leitura). Mesmos criterios de ordenacao de ListFilaTarefas.
+SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
+       t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
+       t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
+       t.criado_em, t.atualizado_em,
+       p.nome AS projeto_nome,
+       u_criado.nome AS criado_por_nome,
+       u_resp.nome AS responsavel_nome,
+       s.descricao AS situacao_descricao,
+       s.encerra_tarefa AS situacao_encerra_tarefa,
+       s.cor AS situacao_cor,
+       tp.descricao AS tipo_descricao
+FROM tarefas t
+JOIN projetos p ON p.id = t.projeto_id
+JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
+JOIN tarefas_situacoes s ON s.id = t.situacao_id
+JOIN tarefas_tipo tp ON tp.id = t.tipo_id
+WHERE t.responsavel_id IS NOT NULL
+  AND t.responsavel_id <> sqlc.arg('usuario_id')::int
+  AND t.situacao_id = sqlc.arg('situacao_em_andamento_id')::int
+  AND (sqlc.narg('projeto_id')::int IS NULL OR t.projeto_id = sqlc.narg('projeto_id')::int)
+ORDER BY
+  (CASE WHEN sqlc.arg('ordenar_por')::text = 'prioridade' THEN
+    CASE t.prioridade WHEN 'alta' THEN 3 WHEN 'media' THEN 2 ELSE 1 END
+  END) DESC NULLS LAST,
+  (CASE WHEN sqlc.arg('ordenar_por')::text = 'projeto' THEN p.nome END) ASC NULLS LAST,
+  t.criado_em ASC,
+  t.id ASC;
+
+-- name: ListTarefasAtuaisDoUsuario :many
 SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
        t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
        t.inicio_previsto, t.prazo, t.tarefa_pai_id,
@@ -64,8 +96,7 @@ JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
 WHERE t.responsavel_id = sqlc.arg('usuario_id')::int
   AND t.situacao_id = sqlc.arg('situacao_em_andamento_id')::int
-ORDER BY t.assumida_em DESC NULLS LAST, t.id DESC
-LIMIT 1;
+ORDER BY t.assumida_em ASC NULLS LAST, t.id ASC;
 
 -- name: AssumirTarefa :one
 UPDATE tarefas

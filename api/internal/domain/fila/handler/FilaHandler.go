@@ -34,7 +34,7 @@ func (h *FilaHandler) RegistrarRotas(router gin.IRouter, auth *authservice.AuthS
 	group.Use(middleware.AuthMiddleware(auth))
 
 	group.GET("", h.Listar)
-	group.GET("/atual", h.Atual)
+	group.GET("/atuais", h.Atuais)
 	group.GET("/historico", h.Historico)
 	group.POST("/rapida", h.CriarRapida)
 	group.POST("/:id/assumir", h.Assumir)
@@ -79,26 +79,38 @@ func (h *FilaHandler) Listar(ctx *gin.Context) {
 		projetoID = int32(n)
 	}
 
-	itens, err := h.service.Listar(ctx.Request.Context(), projetoID, ctx.Query("ordenarPor"), middleware.GetUsuarioID(ctx))
-	if err != nil {
-		responderErroFila(ctx, err)
-		return
+	usuarioID := middleware.GetUsuarioID(ctx)
+	ordenarPor := ctx.Query("ordenarPor")
+
+	// escopo=outros lista, somente para consulta, as tarefas em andamento de outros usuários.
+	switch escopo := ctx.Query("escopo"); escopo {
+	case "", "disponiveis":
+		itens, err := h.service.Listar(ctx.Request.Context(), projetoID, ordenarPor, usuarioID)
+		if err != nil {
+			responderErroFila(ctx, err)
+			return
+		}
+		ctx.JSON(http.StatusOK, utils.EnsureList(itens))
+	case "outros":
+		itens, err := h.service.ListarDeOutros(ctx.Request.Context(), projetoID, ordenarPor, usuarioID)
+		if err != nil {
+			responderErroFila(ctx, err)
+			return
+		}
+		ctx.JSON(http.StatusOK, utils.EnsureList(itens))
+	default:
+		responderErroFila(ctx, fmt.Errorf("%w: escopo %q nao suportado (use disponiveis ou outros)", utils.ErrParametroInvalido, escopo))
 	}
-	ctx.JSON(http.StatusOK, utils.EnsureList(itens))
 }
 
-// Atual responde 200 com a tarefa atual, ou 200 com null quando não há.
-func (h *FilaHandler) Atual(ctx *gin.Context) {
-	tarefa, err := h.service.TarefaAtual(ctx.Request.Context(), middleware.GetUsuarioID(ctx))
+// Atuais responde 200 com a lista das tarefas em andamento do usuário (vazia quando não há).
+func (h *FilaHandler) Atuais(ctx *gin.Context) {
+	tarefas, err := h.service.TarefasAtuais(ctx.Request.Context(), middleware.GetUsuarioID(ctx))
 	if err != nil {
 		responderErroFila(ctx, err)
 		return
 	}
-	if tarefa == nil {
-		ctx.JSON(http.StatusOK, nil)
-		return
-	}
-	ctx.JSON(http.StatusOK, tarefa)
+	ctx.JSON(http.StatusOK, tarefas)
 }
 
 func (h *FilaHandler) Historico(ctx *gin.Context) {

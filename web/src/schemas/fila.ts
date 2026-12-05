@@ -5,8 +5,13 @@ export interface FilaItem {
   titulo: string;
   projetoNome: string;
   prioridade: Prioridade;
-  descricaoResumo?: string;
   complexidade?: Complexidade;
+  descricao?: string;
+  tipoDescricao?: string;
+  prazo?: string;
+  criadoPorNome?: string;
+  /** Preenchido nas tarefas de outras pessoas. */
+  responsavelNome?: string;
 }
 
 export interface TarefaAtualView {
@@ -26,13 +31,15 @@ export interface HistoricoItem {
   concluidaEm: string;
 }
 
-/** Formato retornado por GET /fila e GET /fila/atual (campos pgtype nulos chegam como null). */
+/** Formato retornado por GET /fila e GET /fila/atuais (campos pgtype nulos chegam como null). */
 export interface TarefaFilaApi {
   id: number;
   titulo: string;
   descricao?: string | null;
   projetoNome: string;
   tipoDescricao?: string | null;
+  criadoPorNome?: string | null;
+  responsavelNome?: string | null;
   prazo?: string | null;
   prioridade: Prioridade;
   complexidade?: Complexidade | null;

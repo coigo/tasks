@@ -33,24 +33,36 @@ const COR_PRIORIDADE: Record<Prioridade, string> = {
   alta: 'bg-red-100 text-red-700',
 };
 
-function TarefaAtualResumo({ tarefa }: { tarefa: TarefaAtualView }) {
+function TarefaAtualLinha({ tarefa }: { tarefa: TarefaAtualView }) {
   const tempo = useTempoDecorrido(tarefa.assumidaEm);
   return (
-    <Card title="Minha tarefa atual">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium text-gray-900 break-words">{tarefa.titulo}</p>
-          <p className="text-xs text-gray-500">{tarefa.projetoNome}</p>
-        </div>
-        <div className="flex items-center gap-4">
-          <span className="font-mono text-sm text-gray-700" aria-label="Tempo decorrido">
-            {tempo}
-          </span>
-          <Link to="/fila" className="text-sm text-primary hover:text-primary-dark font-medium">
-            Abrir na fila
-          </Link>
-        </div>
+    <li className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+      <div className="min-w-0">
+        <p className="font-medium text-gray-900 break-words">{tarefa.titulo}</p>
+        <p className="text-xs text-gray-500">{tarefa.projetoNome}</p>
       </div>
+      <span className="font-mono text-sm text-gray-700" aria-label="Tempo decorrido">
+        {tempo}
+      </span>
+    </li>
+  );
+}
+
+function TarefasAtuaisResumo({ tarefas }: { tarefas: TarefaAtualView[] }) {
+  return (
+    <Card
+      title={tarefas.length > 1 ? 'Minhas tarefas atuais' : 'Minha tarefa atual'}
+      action={
+        <Link to="/fila" className="text-sm text-primary hover:text-primary-dark font-medium">
+          Abrir na fila
+        </Link>
+      }
+    >
+      <ul className="divide-y divide-gray-100">
+        {tarefas.map((tarefa) => (
+          <TarefaAtualLinha key={tarefa.id} tarefa={tarefa} />
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -94,7 +106,7 @@ export function Home() {
   const [metricas, setMetricas] = useState<Metricas | null>(null);
   const [minhasTarefas, setMinhasTarefas] = useState<TarefaResumida[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [tarefaAtual, setTarefaAtual] = useState<TarefaAtualView | null>(null);
+  const [tarefasAtuais, setTarefasAtuais] = useState<TarefaAtualView[]>([]);
   const [fila, setFila] = useState<FilaItem[]>([]);
   const [filaErro, setFilaErro] = useState(false);
 
@@ -119,7 +131,7 @@ export function Home() {
     const carregarFila = async () => {
       const [rFila, rAtual] = await Promise.allSettled([
         api.get<TarefaFilaApi[]>('/fila'),
-        api.get<TarefaFilaApi | null>('/fila/atual'),
+        api.get<TarefaFilaApi[]>('/fila/atuais'),
       ]);
       if (!ativo) return;
       if (rFila.status === 'fulfilled') {
@@ -127,8 +139,8 @@ export function Home() {
       } else {
         setFilaErro(true);
       }
-      if (rAtual.status === 'fulfilled' && rAtual.value.data) {
-        setTarefaAtual(tarefaAtualParaView(rAtual.value.data));
+      if (rAtual.status === 'fulfilled') {
+        setTarefasAtuais((rAtual.value.data ?? []).map(tarefaAtualParaView));
       }
     };
 
@@ -164,7 +176,7 @@ export function Home() {
         <p className="text-sm text-gray-500">Visão geral das tarefas</p>
       </div>
 
-      {tarefaAtual && <TarefaAtualResumo tarefa={tarefaAtual} />}
+      {tarefasAtuais.length > 0 && <TarefasAtuaisResumo tarefas={tarefasAtuais} />}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Card>

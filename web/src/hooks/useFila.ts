@@ -15,6 +15,9 @@ export const INTERVALO_ATUALIZACAO_FILA_MS = 15000;
 
 export type CriterioOrdenacao = 'prioridade' | 'antiguidade' | 'projeto';
 
+/** 'disponiveis': fila para assumir. 'outros': tarefas em andamento de outras pessoas (somente leitura). */
+export type EscopoFila = 'disponiveis' | 'outros';
+
 export interface CriarRapidaPayload {
   titulo: string;
   projetoId: number;
@@ -44,11 +47,12 @@ function statusDeErro(error: unknown): number | undefined {
 
 export function useFila() {
   const [fila, setFila] = useState<FilaItem[]>([]);
-  const [tarefaAtual, setTarefaAtual] = useState<TarefaAtualView | null>(null);
+  const [tarefasAtuais, setTarefasAtuais] = useState<TarefaAtualView[]>([]);
   const [historico, setHistorico] = useState<HistoricoItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [ordenarPor, setOrdenarPor] = useState<CriterioOrdenacao>('prioridade');
   const [projetoId, setProjetoId] = useState<number | null>(null);
+  const [escopo, setEscopo] = useState<EscopoFila>('disponiveis');
 
   const [assumindoId, setAssumindoId] = useState<number | null>(null);
   const [concluindo, setConcluindo] = useState(false);
@@ -69,12 +73,12 @@ export function useFila() {
   /** Recarrega fila, tarefa atual e histórico. Em falha, mantém o estado anterior. */
   const atualizar = useCallback(async (): Promise<void> => {
     const id = ++sequencia.current;
-    const params: Record<string, string | number> = { ordenarPor };
+    const params: Record<string, string | number> = { ordenarPor, escopo };
     if (projetoId) params.projetoId = projetoId;
 
     const [rFila, rAtual, rHistorico] = await Promise.allSettled([
       api.get<TarefaFilaApi[]>('/fila', { params }),
-      api.get<TarefaFilaApi | null>('/fila/atual'),
+      api.get<TarefaFilaApi[]>('/fila/atuais'),
       api.get<HistoricoApi[]>('/fila/historico'),
     ]);
     if (!montado.current || id !== sequencia.current) return;
@@ -83,7 +87,7 @@ export function useFila() {
       setFila((rFila.value.data ?? []).map(tarefaParaFilaItem));
     }
     if (rAtual.status === 'fulfilled') {
-      setTarefaAtual(rAtual.value.data ? tarefaAtualParaView(rAtual.value.data) : null);
+      setTarefasAtuais((rAtual.value.data ?? []).map(tarefaAtualParaView));
     }
     if (rHistorico.status === 'fulfilled') {
       setHistorico(
@@ -96,7 +100,7 @@ export function useFila() {
       );
     }
     setIsLoading(false);
-  }, [ordenarPor, projetoId]);
+  }, [ordenarPor, projetoId, escopo]);
 
   // Carga inicial e a cada mudança de ordenação/filtro, com polling de 15 s.
   useEffect(() => {
@@ -125,10 +129,7 @@ export function useFila() {
         return true;
       } catch (error) {
         if (statusDeErro(error) === 409) {
-          const detalhe = mensagemDeErro(error, '');
-          toast.error(
-            detalhe && /atual/i.test(detalhe) ? detalhe : 'Esta tarefa já foi assumida por outro usuário'
-          );
+          toast.error('Esta tarefa já foi assumida por outro usuário');
           await atualizar();
         } else {
           toast.error(mensagemDeErro(error, 'Erro ao assumir tarefa'));
@@ -201,7 +202,7 @@ export function useFila() {
 
   return {
     fila,
-    tarefaAtual,
+    tarefasAtuais,
     historico,
     totalConcluidasHoje: historico.length,
     isLoading,
@@ -210,6 +211,8 @@ export function useFila() {
     setOrdenarPor,
     projetoId,
     setProjetoId,
+    escopo,
+    setEscopo,
     assumir,
     concluir,
     devolver,

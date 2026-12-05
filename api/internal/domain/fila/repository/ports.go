@@ -6,10 +6,11 @@ import (
 
 type ITarefaRepository interface {
 	ListFilaTarefas(ctx context.Context, arg ListFilaTarefasParams) ([]ListFilaTarefasRow, error)
+	ListFilaTarefasDeOutros(ctx context.Context, arg ListFilaTarefasDeOutrosParams) ([]ListFilaTarefasDeOutrosRow, error)
 	AssumirTarefa(ctx context.Context, arg AssumirTarefaParams) (AssumirTarefaRow, error)
 	DevolverTarefa(ctx context.Context, arg DevolverTarefaParams) (DevolverTarefaRow, error)
 	ConcluirTarefa(ctx context.Context, arg ConcluirTarefaParams) (ConcluirTarefaRow, error)
-	GetTarefaAtualDoUsuario(ctx context.Context, arg GetTarefaAtualDoUsuarioParams) (GetTarefaAtualDoUsuarioRow, error)
+	ListTarefasAtuaisDoUsuario(ctx context.Context, arg ListTarefasAtuaisDoUsuarioParams) ([]ListTarefasAtuaisDoUsuarioRow, error)
 	ListHistoricoConclusoesHoje(ctx context.Context, arg ListHistoricoConclusoesHojeParams) ([]ListHistoricoConclusoesHojeRow, error)
 	CreateTarefaRapida(ctx context.Context, arg CreateTarefaRapidaParams) (CreateTarefaRapidaRow, error)
 	GetTarefaById(ctx context.Context, id int32) (GetTarefaByIdRow, error)

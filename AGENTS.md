@@ -11,6 +11,7 @@ Task management system with Go backend (Gin + sqlc + PostgreSQL) and React front
 cd api
 go run ./cmd/main           # Run API (migrations auto-apply on first run)
 go build ./...              # Build
+go test ./internal/architecture/  # Architecture fitness tests (run after ANY backend change)
 go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate  # Regenerate sqlc queries after .sql changes
 ```
 
@@ -40,6 +41,12 @@ Code lives in `api/internal/domain/<dominio>/` with domains `auth`, `usuarios`, 
 - A domain may import another domain's `service` (e.g. `fila` uses `tarefas/service`, everything uses `auth/service`). Cross-domain imports use aliases like `authservice`. Avoid import cycles.
 - Shared: `models/` (GORM), `middleware/`, `utils/`, `llm/`, `storage/`, `config/`, `container/` (wiring)
 - `database/migrations/` — Goose migrations (single schema shared by all sqlc blocks)
+
+### Architecture Fitness Tests (mandatory)
+`api/internal/architecture/architecture_test.go` enforces the structure above. It runs in milliseconds, needs no database, and only reads files and imports.
+- Run `cd api && go test ./internal/architecture/` after any change under `api/` (moving/creating files, imports, `queries.sql`, `sqlc.yaml`) and before reporting the task as done.
+- It checks: allowed folders in `internal/`; domain layout (only `handler/`, `service/`, `repository/`, no subfolders); file naming (`*Handler.go`, `*Service.go`, repository files); package name == layer; import direction (`handler -> service -> repository`, never another domain's repository/handler, no `container` imports from domains); no gin/net/http/middleware in service/repository; `sqlc.yaml` blocks match domains; generated sqlc files are in sync with `queries.sql`.
+- If a test fails, fix the CODE to follow the structure. Do NOT edit, loosen or delete the rules to make it pass. If you think a rule is wrong or a new folder/file type is needed, stop and ask the user.
 
 ### Frontend Structure
 - `pages/` — Route components
@@ -96,4 +103,4 @@ cd api && go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate
 
 ## Testing Features
 - Backend auto-creates admin user on first run
-- No dedicated test suite;
+- Only test suite: architecture fitness tests (`go test ./internal/architecture/`); no functional tests

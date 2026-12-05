@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { FilaItem, TarefaAtualView, TarefaFilaApi } from '../schemas/fila';
 
-const TAMANHO_RESUMO = 120;
-
 function textoPreenchido(v?: string | null): string | undefined {
   const t = v?.trim();
   return t ? t : undefined;
-}
-
-function resumir(texto: string): string {
-  return texto.length > TAMANHO_RESUMO ? `${texto.slice(0, TAMANHO_RESUMO).trimEnd()}…` : texto;
 }
 
 export function tarefaParaFilaItem(tarefa: TarefaFilaApi): FilaItem {
@@ -19,9 +13,17 @@ export function tarefaParaFilaItem(tarefa: TarefaFilaApi): FilaItem {
     projetoNome: tarefa.projetoNome,
     prioridade: tarefa.prioridade,
   };
-  const descricao = textoPreenchido(tarefa.descricao);
-  if (descricao) item.descricaoResumo = resumir(descricao);
   if (tarefa.complexidade) item.complexidade = tarefa.complexidade;
+  const descricao = textoPreenchido(tarefa.descricao);
+  if (descricao) item.descricao = descricao;
+  const tipo = textoPreenchido(tarefa.tipoDescricao);
+  if (tipo) item.tipoDescricao = tipo;
+  const prazo = textoPreenchido(tarefa.prazo);
+  if (prazo) item.prazo = prazo;
+  const criadoPor = textoPreenchido(tarefa.criadoPorNome);
+  if (criadoPor) item.criadoPorNome = criadoPor;
+  const responsavel = textoPreenchido(tarefa.responsavelNome);
+  if (responsavel) item.responsavelNome = responsavel;
   return item;
 }
 

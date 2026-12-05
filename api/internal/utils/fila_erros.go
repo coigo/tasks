@@ -9,7 +9,6 @@ import (
 // (diretamente ou embrulhados com fmt.Errorf("...: %w", err)).
 var (
 	ErrConfiguracaoFilaIncompleta = errors.New("a configuração da fila está incompleta: designe as situações Em Andamento, Disponível e Conclusão")
-	ErrUsuarioJaPossuiTarefaAtual = errors.New("o usuário já possui uma tarefa atual")
 	ErrTarefaNaoEncontrada        = errors.New("tarefa não encontrada")
 	ErrTarefaNaoPertenceAoUsuario = errors.New("a tarefa não pertence ao usuário")
 	ErrTarefaJaAssumida           = errors.New("a tarefa já foi assumida por outro usuário")
@@ -30,8 +29,7 @@ func MapFilaError(err error) (int, string) {
 		return http.StatusNotFound, err.Error()
 	case errors.Is(err, ErrTarefaNaoPertenceAoUsuario):
 		return http.StatusForbidden, err.Error()
-	case errors.Is(err, ErrUsuarioJaPossuiTarefaAtual),
-		errors.Is(err, ErrTarefaJaAssumida),
+	case errors.Is(err, ErrTarefaJaAssumida),
 		errors.Is(err, ErrTarefaJaEncerrada),
 		errors.Is(err, ErrSituacaoInesperada):
 		return http.StatusConflict, err.Error()
