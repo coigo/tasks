@@ -9,6 +9,9 @@ import (
 	filahandler "tasks/internal/domain/fila/handler"
 	filarepository "tasks/internal/domain/fila/repository"
 	filaservice "tasks/internal/domain/fila/service"
+	mcphandler "tasks/internal/domain/mcp/handler"
+	mcprepository "tasks/internal/domain/mcp/repository"
+	mcpservice "tasks/internal/domain/mcp/service"
 	projetohandler "tasks/internal/domain/projetos/handler"
 	projetorepository "tasks/internal/domain/projetos/repository"
 	projetoservice "tasks/internal/domain/projetos/service"
@@ -28,7 +31,9 @@ import (
 type ContainerConfig struct {
 	Pool   *pgxpool.Pool
 	Router gin.IRouter
-	Config config.Config
+	// RootRouter é a raiz do servidor, para rotas fora do prefixo /api (ex.: /mcp).
+	RootRouter gin.IRouter
+	Config     config.Config
 }
 
 func New(ctx context.Context, cfg *ContainerConfig) error {
@@ -37,6 +42,7 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 	projetosDB := projetorepository.New(cfg.Pool)
 	tarefasDB := tarefarepository.New(cfg.Pool)
 	filaDB := filarepository.New(cfg.Pool)
+	mcpDB := mcprepository.New(cfg.Pool)
 
 	s3Storage, err := storage.NewS3Storage(ctx, storage.S3StorageConfig{
 		Endpoint:  cfg.Config.S3Endpoint,
@@ -71,9 +77,9 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 	3. RESTRIÇÕES:
    - Não invente parâmetros, rotas, variáveis de ambiente ou comportamentos de código que não existam ou que firam o CONTEXTO.
    - Não mencione os nomes dos arquivos ou trechos do contexto na resposta final (ex: evite dizer "Segundo o documento X..."). Apenas responda ao usuário de forma fluida.`
-	
+
 	llmProvider := llm.NewLLMProvider(ctx, llm.OpenAiConfig{BasePrompt: prompt})
-	
+
 	authService := authservice.NewAuthService(authDB)
 	usuarioService := usuarioservice.NewUsuarioService(usuariosDB, authService)
 	projetoService := projetoservice.NewProjetoService(projetosDB, *llmProvider)
@@ -158,6 +164,12 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 		Service: filaService,
 		Auth:    authService,
 	}).RegistrarRotas(cfg.Router, authService)
+
+	mcphandler.NewToolHandler(mcphandler.ToolHandlerConfig{
+		Router:      cfg.RootRouter,
+		Service:     mcpservice.NewToolService(mcpDB),
+		AuthService: authService,
+	})
 
 	return nil
 }

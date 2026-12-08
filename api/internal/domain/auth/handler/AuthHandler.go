@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"tasks/internal/domain/auth/service"
+	"tasks/internal/middleware"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,6 +28,7 @@ func NewAuthHandler(cfg AuthHandlerConfig) *AuthHandler {
 	group := cfg.Router.Group("/auth")
 	group.POST("/login", handler.Login)
 	group.POST("/refresh", handler.Refresh)
+	group.POST("/agente-token", middleware.AuthMiddleware(cfg.AuthService), handler.GerarTokenAgente)
 
 	return handler
 }
@@ -83,4 +85,22 @@ func (h *AuthHandler) Refresh(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, tokens)
+}
+
+// GerarTokenAgente emite o JWT que o usuário autenticado configura no agente (MCP).
+func (h *AuthHandler) GerarTokenAgente(ctx *gin.Context) {
+	usuarioID := middleware.GetUsuarioID(ctx)
+	usuario, _ := ctx.Get("usuario")
+	nome, _ := usuario.(string)
+
+	token, expiraEm, err := h.authService.GerarTokenAgente(usuarioID, nome)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"token":     token,
+		"expira_em": expiraEm.Unix(),
+	})
 }
