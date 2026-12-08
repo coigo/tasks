@@ -6,13 +6,18 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { FormInput } from '../components/FormInput';
 import { useApiData, useMutate } from '../hooks/useApi';
-import { Pencil, Trash2, Plus } from 'lucide-react';
+import { Copy, KeyRound, Pencil, Trash2, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface Usuario {
   id: number;
   nome: string;
   usuario: string;
+}
+
+interface TokenAgente {
+  token: string;
+  expira_em: number;
 }
 
 const schema = z.object({
@@ -28,7 +33,9 @@ export function Usuarios() {
   const { execute: criar } = useMutate('/usuarios', 'post');
   const { execute: atualizar } = useMutate('/usuarios', 'put');
   const { execute: remover } = useMutate('/usuarios', 'delete');
+  const { execute: gerarToken, isLoading: gerandoToken } = useMutate('/auth/agente-token');
   const [editando, setEditando] = useState<Usuario | null>(null);
+  const [tokenAgente, setTokenAgente] = useState<TokenAgente | null>(null);
 
   const {
     register,
@@ -78,12 +85,68 @@ export function Usuarios() {
     }
   };
 
+  const handleGerarToken = async () => {
+    try {
+      setTokenAgente(await gerarToken<TokenAgente>());
+    } catch {
+      toast.error('Erro ao gerar token MCP');
+    }
+  };
+
+  const handleCopiarToken = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(token);
+      toast.success('Token copiado');
+    } catch {
+      toast.error('Selecione o token no campo e copie manualmente');
+    }
+  };
+
+  const expiraEm = tokenAgente ? new Date(tokenAgente.expira_em * 1000) : null;
+
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold text-gray-900">Usuários</h1>
         <p className="text-gray-500">Gerencie os usuários do sistema</p>
       </div>
+
+      <Card title="Token MCP">
+        <div className="space-y-3">
+          <p className="text-sm text-gray-500">
+            Gere um token para conectar um agente ao MCP com a sua conta.
+          </p>
+          {tokenAgente && expiraEm ? (
+            <>
+              <FormInput
+                aria-label="Token MCP gerado"
+                className="font-mono"
+                value={tokenAgente.token}
+                readOnly
+                spellCheck={false}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <p className="text-sm text-gray-500" role="status">
+                Expira em <time dateTime={expiraEm.toISOString()}>{expiraEm.toLocaleString('pt-BR')}</time>.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={() => handleCopiarToken(tokenAgente.token)}>
+                  <Copy size={16} aria-hidden="true" />
+                  Copiar token
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => setTokenAgente(null)}>
+                  Ocultar token
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button type="button" isLoading={gerandoToken} onClick={handleGerarToken}>
+              <KeyRound size={16} aria-hidden="true" />
+              {gerandoToken ? 'Gerando token…' : 'Gerar token MCP'}
+            </Button>
+          )}
+        </div>
+      </Card>
 
       <Card title={editando ? 'Editar usuário' : 'Novo usuário'}>
         <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
