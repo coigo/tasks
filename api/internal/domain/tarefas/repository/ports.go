@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type ITarefaRepository interface {
@@ -21,7 +20,7 @@ type ITarefaRepository interface {
 	CountProjetosCriadosNoPeriodo(ctx context.Context, arg CountProjetosCriadosNoPeriodoParams) (int64, error)
 	CountTarefasAbertasNoPeriodo(ctx context.Context, arg CountTarefasAbertasNoPeriodoParams) (int64, error)
 	CountTarefasEncerradasNoPeriodo(ctx context.Context, arg CountTarefasEncerradasNoPeriodoParams) (int64, error)
-	ListSubtarefasByTarefaPai(ctx context.Context, tarefaPaiID pgtype.Int4) ([]ListSubtarefasByTarefaPaiRow, error)
+	ListSubtarefasByTarefaPai(ctx context.Context, tarefaPaiID int32) ([]ListSubtarefasByTarefaPaiRow, error)
 }
 
 type ITarefaSituacaoRepository interface {

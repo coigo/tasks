@@ -7,8 +7,7 @@ package repository
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
+	"time"
 )
 
 const getUsuarioById = `-- name: GetUsuarioById :one
@@ -17,13 +16,13 @@ WHERE id = $1 limit 1
 `
 
 type GetUsuarioByIdRow struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	Usuario      string           `json:"usuario"`
-	Notificacoes []byte           `json:"notificacoes"`
-	Senha        string           `json:"senha"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	Usuario      string     `json:"usuario"`
+	Notificacoes []byte     `json:"notificacoes"`
+	Senha        string     `json:"senha"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) GetUsuarioById(ctx context.Context, id int32) (GetUsuarioByIdRow, error) {
@@ -47,12 +46,12 @@ WHERE usuario = $1 limit 1
 `
 
 type GetUsuarioByUsuarioRow struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	Usuario      string           `json:"usuario"`
-	Senha        string           `json:"senha"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	Usuario      string     `json:"usuario"`
+	Senha        string     `json:"senha"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) GetUsuarioByUsuario(ctx context.Context, usuario string) (GetUsuarioByUsuarioRow, error) {

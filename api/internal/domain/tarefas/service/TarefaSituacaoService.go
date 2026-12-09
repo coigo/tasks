@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"tasks/internal/domain/tarefas/repository"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type TarefaSituacaoService struct {
@@ -25,8 +23,8 @@ func (s *TarefaSituacaoService) Criar(ctx context.Context, descricao string, enc
 	}
 	situacao, err := s.repository.CreateTarefaSituacao(ctx, repository.CreateTarefaSituacaoParams{
 		Descricao:     descricao,
-		EncerraTarefa: pgtype.Bool{Bool: encerraTarefa, Valid: true},
-		Cor:           pgtype.Text{String: cor, Valid: cor != ""},
+		EncerraTarefa: &encerraTarefa,
+		Cor:           &cor,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao criar situacao: %w", err)
@@ -53,8 +51,8 @@ func (s *TarefaSituacaoService) Atualizar(ctx context.Context, id int32, descric
 	situacao, err := s.repository.UpdateTarefaSituacao(ctx, repository.UpdateTarefaSituacaoParams{
 		ID:            id,
 		Descricao:     descricao,
-		EncerraTarefa: pgtype.Bool{Bool: encerraTarefa, Valid: true},
-		Cor:           pgtype.Text{String: cor, Valid: cor != ""},
+		EncerraTarefa: &encerraTarefa,
+		Cor:           &cor,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao atualizar situacao: %w", err)

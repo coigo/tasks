@@ -179,7 +179,7 @@ func (h *ToolHandler) novoServidor() *mcp.Server {
 		Name:        "buscar_tarefa",
 		Description: "Retorna a tarefa completa: descricao, prazo, situacao, responsavel e os detalhes do projeto (contexto para executar o trabalho).",
 		Annotations: somenteLeitura,
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, service.ToolTarefa, error) {
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, , error) {
 		uid, err := usuarioID(req)
 		if err != nil {
 			return nil, service.ToolTarefa{}, err
@@ -199,10 +199,23 @@ func (h *ToolHandler) novoServidor() *mcp.Server {
 		if err != nil {
 			return nil, service.ToolResultado{}, err
 		}
-		res, err := h.tarefaService.Criar(ctx, uid, h.tarefaService.CriarTarefaInput{
-			Titulo: in.Titulo, Descricao: in.Descricao, ProjetoID: in.ProjetoID,
-			Prioridade: in.Prioridade, Complexidade: in.Complexidade,
-		})
+
+	 	data := tarefaService.CriarTarefaInput{
+			Titulo: in.Titulo, 
+			Descricao: in.Descricao, 
+			ProjetoID: in.ProjetoID,
+			Prioridade: &in.Prioridade, 
+			Complexidade: &in.Complexidade,
+			CriadoPorID: uid,
+			ResponsavelID: uid,
+			SituacaoID: nil,
+			TipoID: nil,
+			InicioPrevisto: nil,
+			Prazo: nil,
+			TarefaPaiID: nil,
+		}
+		
+		res, err := h.tarefaService.Criar(ctx, data)
 		if err != nil {
 			return nil, service.ToolResultado{}, erroTool(err)
 		}

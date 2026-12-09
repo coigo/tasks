@@ -7,8 +7,7 @@ package repository
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
+	"time"
 )
 
 const assumirTarefa = `-- name: AssumirTarefa :one
@@ -24,31 +23,31 @@ RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, respons
 `
 
 type AssumirTarefaParams struct {
-	UsuarioID             int32 `json:"usuarioId"`
-	SituacaoEmAndamentoID int32 `json:"situacaoEmAndamentoId"`
+	UsuarioID             int   `json:"usuarioId"`
+	SituacaoEmAndamentoID int   `json:"situacaoEmAndamentoId"`
 	ID                    int32 `json:"id"`
-	SituacaoDisponivelID  int32 `json:"situacaoDisponivelId"`
+	SituacaoDisponivelID  int   `json:"situacaoDisponivelId"`
 }
 
 type AssumirTarefaRow struct {
-	ID             int32            `json:"id"`
-	Numero         int32            `json:"numero"`
-	Ano            int32            `json:"ano"`
-	Titulo         string           `json:"titulo"`
-	Descricao      pgtype.Text      `json:"descricao"`
-	ProjetoID      int32            `json:"projetoId"`
-	CriadoPorID    int32            `json:"criadoPorId"`
-	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
-	SituacaoID     int32            `json:"situacaoId"`
-	TipoID         int32            `json:"tipoId"`
-	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
-	Prazo          pgtype.Date      `json:"prazo"`
-	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
-	Prioridade     string           `json:"prioridade"`
-	Complexidade   pgtype.Text      `json:"complexidade"`
-	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
-	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
+	ID             int32      `json:"id"`
+	Numero         int        `json:"numero"`
+	Ano            int        `json:"ano"`
+	Titulo         string     `json:"titulo"`
+	Descricao      *string    `json:"descricao"`
+	ProjetoID      int        `json:"projetoId"`
+	CriadoPorID    int        `json:"criadoPorId"`
+	ResponsavelID  *int       `json:"responsavelId"`
+	SituacaoID     int        `json:"situacaoId"`
+	TipoID         int        `json:"tipoId"`
+	InicioPrevisto *time.Time `json:"inicioPrevisto"`
+	Prazo          *time.Time `json:"prazo"`
+	TarefaPaiID    *int       `json:"tarefaPaiId"`
+	Prioridade     string     `json:"prioridade"`
+	Complexidade   *string    `json:"complexidade"`
+	AssumidaEm     *time.Time `json:"assumidaEm"`
+	CriadoEm       *time.Time `json:"criadoEm"`
+	AtualizadoEm   *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) AssumirTarefa(ctx context.Context, arg AssumirTarefaParams) (AssumirTarefaRow, error) {
@@ -93,31 +92,31 @@ RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, respons
 `
 
 type ConcluirTarefaParams struct {
-	SituacaoConclusaoID   int32 `json:"situacaoConclusaoId"`
+	SituacaoConclusaoID   int   `json:"situacaoConclusaoId"`
 	ID                    int32 `json:"id"`
-	UsuarioID             int32 `json:"usuarioId"`
-	SituacaoEmAndamentoID int32 `json:"situacaoEmAndamentoId"`
+	UsuarioID             int   `json:"usuarioId"`
+	SituacaoEmAndamentoID int   `json:"situacaoEmAndamentoId"`
 }
 
 type ConcluirTarefaRow struct {
-	ID             int32            `json:"id"`
-	Numero         int32            `json:"numero"`
-	Ano            int32            `json:"ano"`
-	Titulo         string           `json:"titulo"`
-	Descricao      pgtype.Text      `json:"descricao"`
-	ProjetoID      int32            `json:"projetoId"`
-	CriadoPorID    int32            `json:"criadoPorId"`
-	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
-	SituacaoID     int32            `json:"situacaoId"`
-	TipoID         int32            `json:"tipoId"`
-	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
-	Prazo          pgtype.Date      `json:"prazo"`
-	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
-	Prioridade     string           `json:"prioridade"`
-	Complexidade   pgtype.Text      `json:"complexidade"`
-	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
-	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
+	ID             int32      `json:"id"`
+	Numero         int        `json:"numero"`
+	Ano            int        `json:"ano"`
+	Titulo         string     `json:"titulo"`
+	Descricao      *string    `json:"descricao"`
+	ProjetoID      int        `json:"projetoId"`
+	CriadoPorID    int        `json:"criadoPorId"`
+	ResponsavelID  *int       `json:"responsavelId"`
+	SituacaoID     int        `json:"situacaoId"`
+	TipoID         int        `json:"tipoId"`
+	InicioPrevisto *time.Time `json:"inicioPrevisto"`
+	Prazo          *time.Time `json:"prazo"`
+	TarefaPaiID    *int       `json:"tarefaPaiId"`
+	Prioridade     string     `json:"prioridade"`
+	Complexidade   *string    `json:"complexidade"`
+	AssumidaEm     *time.Time `json:"assumidaEm"`
+	CriadoEm       *time.Time `json:"criadoEm"`
+	AtualizadoEm   *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) ConcluirTarefa(ctx context.Context, arg ConcluirTarefaParams) (ConcluirTarefaRow, error) {
@@ -164,38 +163,38 @@ RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, respons
 `
 
 type CreateTarefaParams struct {
-	Numero       int32       `json:"numero"`
-	Ano          int32       `json:"ano"`
-	Titulo       string      `json:"titulo"`
-	Descricao    pgtype.Text `json:"descricao"`
-	ProjetoID    int32       `json:"projetoId"`
-	CriadoPorID  int32       `json:"criadoPorId"`
-	SituacaoID   int32       `json:"situacaoId"`
-	TipoID       int32       `json:"tipoId"`
-	Prioridade   pgtype.Text `json:"prioridade"`
-	Complexidade pgtype.Text `json:"complexidade"`
-	Pesquisa     string      `json:"pesquisa"`
+	Numero       int     `json:"numero"`
+	Ano          int     `json:"ano"`
+	Titulo       string  `json:"titulo"`
+	Descricao    *string `json:"descricao"`
+	ProjetoID    int     `json:"projetoId"`
+	CriadoPorID  int     `json:"criadoPorId"`
+	SituacaoID   int     `json:"situacaoId"`
+	TipoID       int     `json:"tipoId"`
+	Prioridade   *string `json:"prioridade"`
+	Complexidade *string `json:"complexidade"`
+	Pesquisa     string  `json:"pesquisa"`
 }
 
 type CreateTarefaRow struct {
-	ID             int32            `json:"id"`
-	Numero         int32            `json:"numero"`
-	Ano            int32            `json:"ano"`
-	Titulo         string           `json:"titulo"`
-	Descricao      pgtype.Text      `json:"descricao"`
-	ProjetoID      int32            `json:"projetoId"`
-	CriadoPorID    int32            `json:"criadoPorId"`
-	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
-	SituacaoID     int32            `json:"situacaoId"`
-	TipoID         int32            `json:"tipoId"`
-	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
-	Prazo          pgtype.Date      `json:"prazo"`
-	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
-	Prioridade     string           `json:"prioridade"`
-	Complexidade   pgtype.Text      `json:"complexidade"`
-	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
-	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
+	ID             int32      `json:"id"`
+	Numero         int        `json:"numero"`
+	Ano            int        `json:"ano"`
+	Titulo         string     `json:"titulo"`
+	Descricao      *string    `json:"descricao"`
+	ProjetoID      int        `json:"projetoId"`
+	CriadoPorID    int        `json:"criadoPorId"`
+	ResponsavelID  *int       `json:"responsavelId"`
+	SituacaoID     int        `json:"situacaoId"`
+	TipoID         int        `json:"tipoId"`
+	InicioPrevisto *time.Time `json:"inicioPrevisto"`
+	Prazo          *time.Time `json:"prazo"`
+	TarefaPaiID    *int       `json:"tarefaPaiId"`
+	Prioridade     string     `json:"prioridade"`
+	Complexidade   *string    `json:"complexidade"`
+	AssumidaEm     *time.Time `json:"assumidaEm"`
+	CriadoEm       *time.Time `json:"criadoEm"`
+	AtualizadoEm   *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) CreateTarefa(ctx context.Context, arg CreateTarefaParams) (CreateTarefaRow, error) {
@@ -249,31 +248,31 @@ RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, respons
 `
 
 type DevolverTarefaParams struct {
-	SituacaoDisponivelID  int32 `json:"situacaoDisponivelId"`
+	SituacaoDisponivelID  int   `json:"situacaoDisponivelId"`
 	ID                    int32 `json:"id"`
-	UsuarioID             int32 `json:"usuarioId"`
-	SituacaoEmAndamentoID int32 `json:"situacaoEmAndamentoId"`
+	UsuarioID             int   `json:"usuarioId"`
+	SituacaoEmAndamentoID int   `json:"situacaoEmAndamentoId"`
 }
 
 type DevolverTarefaRow struct {
-	ID             int32            `json:"id"`
-	Numero         int32            `json:"numero"`
-	Ano            int32            `json:"ano"`
-	Titulo         string           `json:"titulo"`
-	Descricao      pgtype.Text      `json:"descricao"`
-	ProjetoID      int32            `json:"projetoId"`
-	CriadoPorID    int32            `json:"criadoPorId"`
-	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
-	SituacaoID     int32            `json:"situacaoId"`
-	TipoID         int32            `json:"tipoId"`
-	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
-	Prazo          pgtype.Date      `json:"prazo"`
-	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
-	Prioridade     string           `json:"prioridade"`
-	Complexidade   pgtype.Text      `json:"complexidade"`
-	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
-	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
+	ID             int32      `json:"id"`
+	Numero         int        `json:"numero"`
+	Ano            int        `json:"ano"`
+	Titulo         string     `json:"titulo"`
+	Descricao      *string    `json:"descricao"`
+	ProjetoID      int        `json:"projetoId"`
+	CriadoPorID    int        `json:"criadoPorId"`
+	ResponsavelID  *int       `json:"responsavelId"`
+	SituacaoID     int        `json:"situacaoId"`
+	TipoID         int        `json:"tipoId"`
+	InicioPrevisto *time.Time `json:"inicioPrevisto"`
+	Prazo          *time.Time `json:"prazo"`
+	TarefaPaiID    *int       `json:"tarefaPaiId"`
+	Prioridade     string     `json:"prioridade"`
+	Complexidade   *string    `json:"complexidade"`
+	AssumidaEm     *time.Time `json:"assumidaEm"`
+	CriadoEm       *time.Time `json:"criadoEm"`
+	AtualizadoEm   *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) DevolverTarefa(ctx context.Context, arg DevolverTarefaParams) (DevolverTarefaRow, error) {
@@ -329,7 +328,7 @@ const getMaxNumeroTarefaByAno = `-- name: GetMaxNumeroTarefaByAno :one
 SELECT COALESCE(MAX(numero), 0) FROM tarefas WHERE ano = $1
 `
 
-func (q *Queries) GetMaxNumeroTarefaByAno(ctx context.Context, ano int32) (interface{}, error) {
+func (q *Queries) GetMaxNumeroTarefaByAno(ctx context.Context, ano int) (interface{}, error) {
 	row := q.db.QueryRow(ctx, getMaxNumeroTarefaByAno, ano)
 	var coalesce interface{}
 	err := row.Scan(&coalesce)
@@ -342,12 +341,12 @@ WHERE id = $1 limit 1
 `
 
 type GetProjetoByIdRow struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	Detalhes     pgtype.Text      `json:"detalhes"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	DeletadoEm   pgtype.Timestamp `json:"deletadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	Detalhes     *string    `json:"detalhes"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	DeletadoEm   *time.Time `json:"deletadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) GetProjetoById(ctx context.Context, id int32) (GetProjetoByIdRow, error) {
@@ -387,31 +386,31 @@ WHERE t.id = $1 limit 1
 `
 
 type GetTarefaByIdRow struct {
-	ID                    int32            `json:"id"`
-	Numero                int32            `json:"numero"`
-	Ano                   int32            `json:"ano"`
-	Titulo                string           `json:"titulo"`
-	Descricao             pgtype.Text      `json:"descricao"`
-	ProjetoID             int32            `json:"projetoId"`
-	CriadoPorID           int32            `json:"criadoPorId"`
-	ResponsavelID         pgtype.Int4      `json:"responsavelId"`
-	SituacaoID            int32            `json:"situacaoId"`
-	TipoID                int32            `json:"tipoId"`
-	InicioPrevisto        pgtype.Date      `json:"inicioPrevisto"`
-	Prazo                 pgtype.Date      `json:"prazo"`
-	TarefaPaiID           pgtype.Int4      `json:"tarefaPaiId"`
-	Prioridade            string           `json:"prioridade"`
-	Complexidade          pgtype.Text      `json:"complexidade"`
-	AssumidaEm            pgtype.Timestamp `json:"assumidaEm"`
-	CriadoEm              pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm          pgtype.Timestamp `json:"atualizadoEm"`
-	ProjetoNome           string           `json:"projetoNome"`
-	CriadoPorNome         string           `json:"criadoPorNome"`
-	ResponsavelNome       pgtype.Text      `json:"responsavelNome"`
-	SituacaoDescricao     string           `json:"situacaoDescricao"`
-	SituacaoEncerraTarefa pgtype.Bool      `json:"situacaoEncerraTarefa"`
-	SituacaoCor           pgtype.Text      `json:"situacaoCor"`
-	TipoDescricao         string           `json:"tipoDescricao"`
+	ID                    int32      `json:"id"`
+	Numero                int        `json:"numero"`
+	Ano                   int        `json:"ano"`
+	Titulo                string     `json:"titulo"`
+	Descricao             *string    `json:"descricao"`
+	ProjetoID             int        `json:"projetoId"`
+	CriadoPorID           int        `json:"criadoPorId"`
+	ResponsavelID         *int       `json:"responsavelId"`
+	SituacaoID            int        `json:"situacaoId"`
+	TipoID                int        `json:"tipoId"`
+	InicioPrevisto        *time.Time `json:"inicioPrevisto"`
+	Prazo                 *time.Time `json:"prazo"`
+	TarefaPaiID           *int       `json:"tarefaPaiId"`
+	Prioridade            string     `json:"prioridade"`
+	Complexidade          *string    `json:"complexidade"`
+	AssumidaEm            *time.Time `json:"assumidaEm"`
+	CriadoEm              *time.Time `json:"criadoEm"`
+	AtualizadoEm          *time.Time `json:"atualizadoEm"`
+	ProjetoNome           string     `json:"projetoNome"`
+	CriadoPorNome         string     `json:"criadoPorNome"`
+	ResponsavelNome       *string    `json:"responsavelNome"`
+	SituacaoDescricao     string     `json:"situacaoDescricao"`
+	SituacaoEncerraTarefa *bool      `json:"situacaoEncerraTarefa"`
+	SituacaoCor           *string    `json:"situacaoCor"`
+	TipoDescricao         string     `json:"tipoDescricao"`
 }
 
 func (q *Queries) GetTarefaById(ctx context.Context, id int32) (GetTarefaByIdRow, error) {
@@ -453,12 +452,12 @@ WHERE id = $1 limit 1
 `
 
 type GetTarefaSituacaoByIdRow struct {
-	ID            int32            `json:"id"`
-	Descricao     string           `json:"descricao"`
-	EncerraTarefa pgtype.Bool      `json:"encerraTarefa"`
-	Cor           pgtype.Text      `json:"cor"`
-	CriadoEm      pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm  pgtype.Timestamp `json:"atualizadoEm"`
+	ID            int32      `json:"id"`
+	Descricao     string     `json:"descricao"`
+	EncerraTarefa *bool      `json:"encerraTarefa"`
+	Cor           *string    `json:"cor"`
+	CriadoEm      *time.Time `json:"criadoEm"`
+	AtualizadoEm  *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) GetTarefaSituacaoById(ctx context.Context, id int32) (GetTarefaSituacaoByIdRow, error) {
@@ -571,40 +570,40 @@ LIMIT $6::int
 `
 
 type ListTarefasParams struct {
-	ResponsavelID     pgtype.Int4 `json:"responsavelId"`
-	SituacaoID        pgtype.Int4 `json:"situacaoId"`
-	ProjetoID         pgtype.Int4 `json:"projetoId"`
-	Busca             pgtype.Text `json:"busca"`
-	IncluirEncerradas bool        `json:"incluirEncerradas"`
-	Limite            int32       `json:"limite"`
+	ResponsavelID     *int    `json:"responsavelId"`
+	SituacaoID        *int    `json:"situacaoId"`
+	ProjetoID         *int    `json:"projetoId"`
+	Busca             *string `json:"busca"`
+	IncluirEncerradas bool    `json:"incluirEncerradas"`
+	Limite            int     `json:"limite"`
 }
 
 type ListTarefasRow struct {
-	ID                    int32            `json:"id"`
-	Numero                int32            `json:"numero"`
-	Ano                   int32            `json:"ano"`
-	Titulo                string           `json:"titulo"`
-	Descricao             pgtype.Text      `json:"descricao"`
-	ProjetoID             int32            `json:"projetoId"`
-	CriadoPorID           int32            `json:"criadoPorId"`
-	ResponsavelID         pgtype.Int4      `json:"responsavelId"`
-	SituacaoID            int32            `json:"situacaoId"`
-	TipoID                int32            `json:"tipoId"`
-	InicioPrevisto        pgtype.Date      `json:"inicioPrevisto"`
-	Prazo                 pgtype.Date      `json:"prazo"`
-	TarefaPaiID           pgtype.Int4      `json:"tarefaPaiId"`
-	Prioridade            string           `json:"prioridade"`
-	Complexidade          pgtype.Text      `json:"complexidade"`
-	AssumidaEm            pgtype.Timestamp `json:"assumidaEm"`
-	CriadoEm              pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm          pgtype.Timestamp `json:"atualizadoEm"`
-	ProjetoNome           string           `json:"projetoNome"`
-	CriadoPorNome         string           `json:"criadoPorNome"`
-	ResponsavelNome       pgtype.Text      `json:"responsavelNome"`
-	SituacaoDescricao     string           `json:"situacaoDescricao"`
-	SituacaoEncerraTarefa pgtype.Bool      `json:"situacaoEncerraTarefa"`
-	SituacaoCor           pgtype.Text      `json:"situacaoCor"`
-	TipoDescricao         string           `json:"tipoDescricao"`
+	ID                    int32      `json:"id"`
+	Numero                int        `json:"numero"`
+	Ano                   int        `json:"ano"`
+	Titulo                string     `json:"titulo"`
+	Descricao             *string    `json:"descricao"`
+	ProjetoID             int        `json:"projetoId"`
+	CriadoPorID           int        `json:"criadoPorId"`
+	ResponsavelID         *int       `json:"responsavelId"`
+	SituacaoID            int        `json:"situacaoId"`
+	TipoID                int        `json:"tipoId"`
+	InicioPrevisto        *time.Time `json:"inicioPrevisto"`
+	Prazo                 *time.Time `json:"prazo"`
+	TarefaPaiID           *int       `json:"tarefaPaiId"`
+	Prioridade            string     `json:"prioridade"`
+	Complexidade          *string    `json:"complexidade"`
+	AssumidaEm            *time.Time `json:"assumidaEm"`
+	CriadoEm              *time.Time `json:"criadoEm"`
+	AtualizadoEm          *time.Time `json:"atualizadoEm"`
+	ProjetoNome           string     `json:"projetoNome"`
+	CriadoPorNome         string     `json:"criadoPorNome"`
+	ResponsavelNome       *string    `json:"responsavelNome"`
+	SituacaoDescricao     string     `json:"situacaoDescricao"`
+	SituacaoEncerraTarefa *bool      `json:"situacaoEncerraTarefa"`
+	SituacaoCor           *string    `json:"situacaoCor"`
+	TipoDescricao         string     `json:"tipoDescricao"`
 }
 
 // Ordem: prioridade (alta primeiro), mais antiga primeiro.
@@ -675,34 +674,34 @@ RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, respons
 `
 
 type UpdateTarefaParams struct {
-	ID           int32       `json:"id"`
-	Titulo       string      `json:"titulo"`
-	Descricao    pgtype.Text `json:"descricao"`
-	Prioridade   string      `json:"prioridade"`
-	Complexidade pgtype.Text `json:"complexidade"`
-	Pesquisa     string      `json:"pesquisa"`
-	UsuarioID    int32       `json:"usuarioId"`
+	ID           int32   `json:"id"`
+	Titulo       string  `json:"titulo"`
+	Descricao    *string `json:"descricao"`
+	Prioridade   string  `json:"prioridade"`
+	Complexidade *string `json:"complexidade"`
+	Pesquisa     string  `json:"pesquisa"`
+	UsuarioID    int     `json:"usuarioId"`
 }
 
 type UpdateTarefaRow struct {
-	ID             int32            `json:"id"`
-	Numero         int32            `json:"numero"`
-	Ano            int32            `json:"ano"`
-	Titulo         string           `json:"titulo"`
-	Descricao      pgtype.Text      `json:"descricao"`
-	ProjetoID      int32            `json:"projetoId"`
-	CriadoPorID    int32            `json:"criadoPorId"`
-	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
-	SituacaoID     int32            `json:"situacaoId"`
-	TipoID         int32            `json:"tipoId"`
-	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
-	Prazo          pgtype.Date      `json:"prazo"`
-	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
-	Prioridade     string           `json:"prioridade"`
-	Complexidade   pgtype.Text      `json:"complexidade"`
-	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
-	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
+	ID             int32      `json:"id"`
+	Numero         int        `json:"numero"`
+	Ano            int        `json:"ano"`
+	Titulo         string     `json:"titulo"`
+	Descricao      *string    `json:"descricao"`
+	ProjetoID      int        `json:"projetoId"`
+	CriadoPorID    int        `json:"criadoPorId"`
+	ResponsavelID  *int       `json:"responsavelId"`
+	SituacaoID     int        `json:"situacaoId"`
+	TipoID         int        `json:"tipoId"`
+	InicioPrevisto *time.Time `json:"inicioPrevisto"`
+	Prazo          *time.Time `json:"prazo"`
+	TarefaPaiID    *int       `json:"tarefaPaiId"`
+	Prioridade     string     `json:"prioridade"`
+	Complexidade   *string    `json:"complexidade"`
+	AssumidaEm     *time.Time `json:"assumidaEm"`
+	CriadoEm       *time.Time `json:"criadoEm"`
+	AtualizadoEm   *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) UpdateTarefa(ctx context.Context, arg UpdateTarefaParams) (UpdateTarefaRow, error) {

@@ -7,15 +7,14 @@ package repository
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
+	"time"
 )
 
 type BulkCreateProjetoDetalhesChunksParams struct {
-	ProjetoID  int32       `json:"projetoId"`
-	Content    string      `json:"content"`
-	HeaderPath pgtype.Text `json:"headerPath"`
-	Ordem      int32       `json:"ordem"`
+	ProjetoID  int     `json:"projetoId"`
+	Content    string  `json:"content"`
+	HeaderPath *string `json:"headerPath"`
+	Ordem      int     `json:"ordem"`
 }
 
 const createProjeto = `-- name: CreateProjeto :one
@@ -25,11 +24,11 @@ RETURNING id, nome, criado_em, deletado_em, atualizado_em
 `
 
 type CreateProjetoRow struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	DeletadoEm   pgtype.Timestamp `json:"deletadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	DeletadoEm   *time.Time `json:"deletadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) CreateProjeto(ctx context.Context, nome string) (CreateProjetoRow, error) {
@@ -57,10 +56,10 @@ RETURNING id, projeto_id, content, header_path, ordem, pesquisa, criado_em, atua
 `
 
 type CreateProjetoDetalhesChunkParams struct {
-	ProjetoID  int32       `json:"projetoId"`
-	Content    string      `json:"content"`
-	HeaderPath pgtype.Text `json:"headerPath"`
-	Ordem      int32       `json:"ordem"`
+	ProjetoID  int     `json:"projetoId"`
+	Content    string  `json:"content"`
+	HeaderPath *string `json:"headerPath"`
+	Ordem      int     `json:"ordem"`
 }
 
 func (q *Queries) CreateProjetoDetalhesChunk(ctx context.Context, arg CreateProjetoDetalhesChunkParams) (ProjetosDetalhesChunk, error) {
@@ -100,7 +99,7 @@ const deleteProjetoDetalhesChunksByProjeto = `-- name: DeleteProjetoDetalhesChun
 DELETE FROM projetos_detalhes_chunks WHERE projeto_id = $1
 `
 
-func (q *Queries) DeleteProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int32) error {
+func (q *Queries) DeleteProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int) error {
 	_, err := q.db.Exec(ctx, deleteProjetoDetalhesChunksByProjeto, projetoID)
 	return err
 }
@@ -111,12 +110,12 @@ WHERE id = $1 limit 1
 `
 
 type GetProjetoByIdRow struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	Detalhes     pgtype.Text      `json:"detalhes"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	DeletadoEm   pgtype.Timestamp `json:"deletadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	Detalhes     *string    `json:"detalhes"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	DeletadoEm   *time.Time `json:"deletadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) GetProjetoById(ctx context.Context, id int32) (GetProjetoByIdRow, error) {
@@ -162,7 +161,7 @@ WHERE projeto_id = $1
 ORDER BY ordem
 `
 
-func (q *Queries) ListProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int32) ([]ProjetosDetalhesChunk, error) {
+func (q *Queries) ListProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int) ([]ProjetosDetalhesChunk, error) {
 	rows, err := q.db.Query(ctx, listProjetoDetalhesChunksByProjeto, projetoID)
 	if err != nil {
 		return nil, err
@@ -198,11 +197,11 @@ ORDER BY nome
 `
 
 type ListProjetosRow struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	DeletadoEm   pgtype.Timestamp `json:"deletadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	DeletadoEm   *time.Time `json:"deletadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) ListProjetos(ctx context.Context) ([]ListProjetosRow, error) {
@@ -244,20 +243,20 @@ LIMIT $3
 
 type SearchProjetoDetalhesChunksParams struct {
 	Prompt    string `json:"prompt"`
-	ProjetoID int32  `json:"projetoId"`
+	ProjetoID int    `json:"projetoId"`
 	Limite    int32  `json:"limite"`
 }
 
 type SearchProjetoDetalhesChunksRow struct {
-	ID           int32            `json:"id"`
-	ProjetoID    int32            `json:"projetoId"`
-	Content      string           `json:"content"`
-	HeaderPath   pgtype.Text      `json:"headerPath"`
-	Ordem        int32            `json:"ordem"`
-	Pesquisa     interface{}      `json:"pesquisa"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
-	Rank         float32          `json:"rank"`
+	ID           int32       `json:"id"`
+	ProjetoID    int         `json:"projetoId"`
+	Content      string      `json:"content"`
+	HeaderPath   *string     `json:"headerPath"`
+	Ordem        int         `json:"ordem"`
+	Pesquisa     interface{} `json:"pesquisa"`
+	CriadoEm     *time.Time  `json:"criadoEm"`
+	AtualizadoEm *time.Time  `json:"atualizadoEm"`
+	Rank         float32     `json:"rank"`
 }
 
 // TODO: medida provisoria - converte espacos em operadores OR para buscar por qualquer termo.
@@ -306,11 +305,11 @@ type UpdateProjetoParams struct {
 }
 
 type UpdateProjetoRow struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	DeletadoEm   pgtype.Timestamp `json:"deletadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	DeletadoEm   *time.Time `json:"deletadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 func (q *Queries) UpdateProjeto(ctx context.Context, arg UpdateProjetoParams) (UpdateProjetoRow, error) {
@@ -334,8 +333,8 @@ WHERE id = $1
 `
 
 type UpdateProjetoDetalhesParams struct {
-	ID       int32       `json:"id"`
-	Detalhes pgtype.Text `json:"detalhes"`
+	ID       int32   `json:"id"`
+	Detalhes *string `json:"detalhes"`
 }
 
 func (q *Queries) UpdateProjetoDetalhes(ctx context.Context, arg UpdateProjetoDetalhesParams) error {
@@ -350,7 +349,7 @@ SET pesquisa = to_tsvector('portuguese', content || ' ' || COALESCE(header_path,
 WHERE projeto_id = $1
 `
 
-func (q *Queries) UpdateProjetoDetalhesChunksPesquisa(ctx context.Context, projetoID int32) error {
+func (q *Queries) UpdateProjetoDetalhesChunksPesquisa(ctx context.Context, projetoID int) error {
 	_, err := q.db.Exec(ctx, updateProjetoDetalhesChunksPesquisa, projetoID)
 	return err
 }

@@ -7,6 +7,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type HistoricoTarefa struct {
+	TarefaID 		int32
+	CriadoPorID 	int32
+	Campo 			string 
+	ValorAnterior 	*string
+	ValorNovo 		*string
+	Motivo 			*string
+}
+
 type TarefaHistoricoService struct {
 	historicoRepository repository.ITarefaHistoricoRepository
 }
@@ -21,31 +30,31 @@ func (s *TarefaHistoricoService) ListarPorTarefa(ctx context.Context, tarefaID i
 	return s.historicoRepository.ListTarefaHistoricoByTarefa(ctx, tarefaID)
 }
 
-func (s *TarefaHistoricoService) Registrar(ctx context.Context, tarefaID, criadoPorID int32, campo string, valorAnterior, valorNovo *string) error {
-	return s.RegistrarComMotivo(ctx, tarefaID, criadoPorID, campo, valorAnterior, valorNovo, nil)
+func (s *TarefaHistoricoService) Registrar(ctx context.Context, in HistoricoTarefa) error {
+	return s.RegistrarComMotivo(ctx, in.TarefaID, in.CriadoPorID, in.Campo, in.ValorAnterior, in.ValorNovo, nil)
 }
 
 // RegistrarComMotivo registra o histórico com um motivo opcional (nil = sem motivo).
-func (s *TarefaHistoricoService) RegistrarComMotivo(ctx context.Context, tarefaID, criadoPorID int32, campo string, valorAnterior, valorNovo, motivo *string) error {
+func (s *TarefaHistoricoService) RegistrarComMotivo(ctx context.Context, in HistoricoTarefa) error {
 	var anterior, novo, motivoTexto pgtype.Text
-	if motivo != nil {
-		motivoTexto = pgtype.Text{String: *motivo, Valid: true}
+	if in.Motivo != nil {
+		motivoTexto = pgtype.Text{String: *in.Motivo, Valid: true}
 	}
 
-	if valorAnterior != nil {
-		anterior = pgtype.Text{String: *valorAnterior, Valid: true}
+	if in.ValorAnterior != nil {
+		anterior = pgtype.Text{String: *in.ValorAnterior, Valid: true}
 	}
-	if valorNovo != nil {
-		novo = pgtype.Text{String: *valorNovo, Valid: true}
+	if in.ValorNovo != nil {
+		novo = pgtype.Text{String: *in.ValorNovo, Valid: true}
 	}
 
 	_, err := s.historicoRepository.CreateTarefaHistorico(ctx, repository.CreateTarefaHistoricoParams{
-		TarefaID:      tarefaID,
-		Campo:         campo,
-		ValorAnterior: anterior,
-		ValorNovo:     novo,
-		CriadoPorID:   criadoPorID,
-		Motivo:        motivoTexto,
+		TarefaID:      in.TarefaID,
+		Campo:         in.Campo,
+		ValorAnterior: in.Anterior,
+		ValorNovo:     in.Novo,
+		CriadoPorID:   in.CriadoPorID,
+		Motivo:        in.MotivoTexto,
 	})
 	return err
 }

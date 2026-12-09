@@ -5,103 +5,103 @@
 package repository
 
 import (
-	"github.com/jackc/pgx/v5/pgtype"
+	"time"
 )
 
 type FilaConfiguracao struct {
-	ID                    int16       `json:"id"`
-	SituacaoEmAndamentoID pgtype.Int4 `json:"situacaoEmAndamentoId"`
-	SituacaoDisponivelID  pgtype.Int4 `json:"situacaoDisponivelId"`
-	SituacaoConclusaoID   pgtype.Int4 `json:"situacaoConclusaoId"`
+	ID                    int16 `json:"id"`
+	SituacaoEmAndamentoID *int  `json:"situacaoEmAndamentoId"`
+	SituacaoDisponivelID  *int  `json:"situacaoDisponivelId"`
+	SituacaoConclusaoID   *int  `json:"situacaoConclusaoId"`
 }
 
 type Projeto struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	DeletadoEm   pgtype.Timestamp `json:"deletadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
-	Detalhes     pgtype.Text      `json:"detalhes"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	DeletadoEm   *time.Time `json:"deletadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
+	Detalhes     *string    `json:"detalhes"`
 }
 
 type ProjetosDetalhesChunk struct {
-	ID           int32            `json:"id"`
-	ProjetoID    int32            `json:"projetoId"`
-	Content      string           `json:"content"`
-	HeaderPath   pgtype.Text      `json:"headerPath"`
-	Ordem        int32            `json:"ordem"`
-	Pesquisa     interface{}      `json:"pesquisa"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32       `json:"id"`
+	ProjetoID    int         `json:"projetoId"`
+	Content      string      `json:"content"`
+	HeaderPath   *string     `json:"headerPath"`
+	Ordem        int         `json:"ordem"`
+	Pesquisa     interface{} `json:"pesquisa"`
+	CriadoEm     *time.Time  `json:"criadoEm"`
+	AtualizadoEm *time.Time  `json:"atualizadoEm"`
 }
 
 type Tarefa struct {
-	ID             int32            `json:"id"`
-	Numero         int32            `json:"numero"`
-	Ano            int32            `json:"ano"`
-	Titulo         string           `json:"titulo"`
-	Descricao      pgtype.Text      `json:"descricao"`
-	ProjetoID      int32            `json:"projetoId"`
-	CriadoPorID    int32            `json:"criadoPorId"`
-	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
-	SituacaoID     int32            `json:"situacaoId"`
-	TipoID         int32            `json:"tipoId"`
-	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
-	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
-	Prazo          pgtype.Date      `json:"prazo"`
-	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
-	Pesquisa       interface{}      `json:"pesquisa"`
-	Prioridade     string           `json:"prioridade"`
-	Complexidade   pgtype.Text      `json:"complexidade"`
-	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
+	ID             int32       `json:"id"`
+	Numero         int         `json:"numero"`
+	Ano            int         `json:"ano"`
+	Titulo         string      `json:"titulo"`
+	Descricao      *string     `json:"descricao"`
+	ProjetoID      int         `json:"projetoId"`
+	CriadoPorID    int         `json:"criadoPorId"`
+	ResponsavelID  *int        `json:"responsavelId"`
+	SituacaoID     int         `json:"situacaoId"`
+	TipoID         int         `json:"tipoId"`
+	CriadoEm       *time.Time  `json:"criadoEm"`
+	AtualizadoEm   *time.Time  `json:"atualizadoEm"`
+	InicioPrevisto *time.Time  `json:"inicioPrevisto"`
+	Prazo          *time.Time  `json:"prazo"`
+	TarefaPaiID    *int        `json:"tarefaPaiId"`
+	Pesquisa       interface{} `json:"pesquisa"`
+	Prioridade     string      `json:"prioridade"`
+	Complexidade   *string     `json:"complexidade"`
+	AssumidaEm     *time.Time  `json:"assumidaEm"`
 }
 
 type TarefasAnexo struct {
-	ID           int32            `json:"id"`
-	TarefaID     int32            `json:"tarefaId"`
-	Uuid         string           `json:"uuid"`
-	Nome         string           `json:"nome"`
-	Local        string           `json:"local"`
-	Tamanho      pgtype.Int8      `json:"tamanho"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	TarefaID     int        `json:"tarefaId"`
+	Uuid         string     `json:"uuid"`
+	Nome         string     `json:"nome"`
+	Local        string     `json:"local"`
+	Tamanho      *int64     `json:"tamanho"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 type TarefasHistorico struct {
-	ID            int32            `json:"id"`
-	TarefaID      int32            `json:"tarefaId"`
-	Campo         string           `json:"campo"`
-	ValorAnterior pgtype.Text      `json:"valorAnterior"`
-	ValorNovo     pgtype.Text      `json:"valorNovo"`
-	CriadoPorID   int32            `json:"criadoPorId"`
-	CriadoEm      pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm  pgtype.Timestamp `json:"atualizadoEm"`
-	Motivo        pgtype.Text      `json:"motivo"`
+	ID            int32      `json:"id"`
+	TarefaID      int        `json:"tarefaId"`
+	Campo         string     `json:"campo"`
+	ValorAnterior *string    `json:"valorAnterior"`
+	ValorNovo     *string    `json:"valorNovo"`
+	CriadoPorID   int        `json:"criadoPorId"`
+	CriadoEm      *time.Time `json:"criadoEm"`
+	AtualizadoEm  *time.Time `json:"atualizadoEm"`
+	Motivo        *string    `json:"motivo"`
 }
 
 type TarefasSituaco struct {
-	ID            int32            `json:"id"`
-	Descricao     string           `json:"descricao"`
-	EncerraTarefa pgtype.Bool      `json:"encerraTarefa"`
-	CriadoEm      pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm  pgtype.Timestamp `json:"atualizadoEm"`
-	Cor           pgtype.Text      `json:"cor"`
+	ID            int32      `json:"id"`
+	Descricao     string     `json:"descricao"`
+	EncerraTarefa *bool      `json:"encerraTarefa"`
+	CriadoEm      *time.Time `json:"criadoEm"`
+	AtualizadoEm  *time.Time `json:"atualizadoEm"`
+	Cor           *string    `json:"cor"`
 }
 
 type TarefasTipo struct {
-	ID           int32            `json:"id"`
-	Descricao    string           `json:"descricao"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+	ID           int32      `json:"id"`
+	Descricao    string     `json:"descricao"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
 }
 
 type Usuario struct {
-	ID           int32            `json:"id"`
-	Nome         string           `json:"nome"`
-	Usuario      string           `json:"usuario"`
-	Senha        string           `json:"senha"`
-	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
-	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
-	Notificacoes []byte           `json:"notificacoes"`
+	ID           int32      `json:"id"`
+	Nome         string     `json:"nome"`
+	Usuario      string     `json:"usuario"`
+	Senha        string     `json:"senha"`
+	CriadoEm     *time.Time `json:"criadoEm"`
+	AtualizadoEm *time.Time `json:"atualizadoEm"`
+	Notificacoes []byte     `json:"notificacoes"`
 }
