@@ -12,26 +12,15 @@ import (
 )
 
 const assumirTarefa = `-- name: AssumirTarefa :one
-WITH atualizada AS (
-    UPDATE tarefas
-    SET responsavel_id = $1::int,
-        situacao_id = $2::int,
-        assumida_em = CURRENT_TIMESTAMP,
-        atualizado_em = CURRENT_TIMESTAMP
-    WHERE id = $3::int
-      AND (responsavel_id IS NULL OR responsavel_id = $1::int)
-      AND situacao_id = $4::int
-    RETURNING id, numero, ano, titulo, descricao, prioridade, complexidade, projeto_id, situacao_id, responsavel_id
-), historico AS (
-    INSERT INTO tarefas_historico (tarefa_id, campo, valor_anterior, valor_novo, criado_por_id)
-    SELECT a.id, 'situacao',
-           (SELECT descricao FROM tarefas_situacoes WHERE id = $4::int),
-           (SELECT descricao FROM tarefas_situacoes WHERE id = $2::int),
-           $1::int
-    FROM atualizada a
-)
-SELECT id, numero, ano, titulo, descricao, prioridade, complexidade, projeto_id, situacao_id, responsavel_id
-FROM atualizada
+UPDATE tarefas
+SET responsavel_id = $1::int,
+    situacao_id = $2::int,
+    assumida_em = CURRENT_TIMESTAMP,
+    atualizado_em = CURRENT_TIMESTAMP
+WHERE id = $3
+  AND (responsavel_id IS NULL OR responsavel_id = $1::int)
+  AND situacao_id = $4::int
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em
 `
 
 type AssumirTarefaParams struct {
@@ -42,20 +31,26 @@ type AssumirTarefaParams struct {
 }
 
 type AssumirTarefaRow struct {
-	ID            int32       `json:"id"`
-	Numero        int32       `json:"numero"`
-	Ano           int32       `json:"ano"`
-	Titulo        string      `json:"titulo"`
-	Descricao     pgtype.Text `json:"descricao"`
-	Prioridade    string      `json:"prioridade"`
-	Complexidade  pgtype.Text `json:"complexidade"`
-	ProjetoID     int32       `json:"projetoId"`
-	SituacaoID    int32       `json:"situacaoId"`
-	ResponsavelID pgtype.Int4 `json:"responsavelId"`
+	ID             int32            `json:"id"`
+	Numero         int32            `json:"numero"`
+	Ano            int32            `json:"ano"`
+	Titulo         string           `json:"titulo"`
+	Descricao      pgtype.Text      `json:"descricao"`
+	ProjetoID      int32            `json:"projetoId"`
+	CriadoPorID    int32            `json:"criadoPorId"`
+	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
+	SituacaoID     int32            `json:"situacaoId"`
+	TipoID         int32            `json:"tipoId"`
+	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
+	Prazo          pgtype.Date      `json:"prazo"`
+	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
+	Prioridade     string           `json:"prioridade"`
+	Complexidade   pgtype.Text      `json:"complexidade"`
+	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
+	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
 }
 
-// Atômico: só assume se estiver disponível e sem outro responsável. Registra a mudança no histórico.
-// Sem linhas: tarefa inexistente, já assumida por outro ou fora da situação disponível.
 func (q *Queries) AssumirTarefa(ctx context.Context, arg AssumirTarefaParams) (AssumirTarefaRow, error) {
 	row := q.db.QueryRow(ctx, assumirTarefa,
 		arg.UsuarioID,
@@ -70,135 +65,67 @@ func (q *Queries) AssumirTarefa(ctx context.Context, arg AssumirTarefaParams) (A
 		&i.Ano,
 		&i.Titulo,
 		&i.Descricao,
+		&i.ProjetoID,
+		&i.CriadoPorID,
+		&i.ResponsavelID,
+		&i.SituacaoID,
+		&i.TipoID,
+		&i.InicioPrevisto,
+		&i.Prazo,
+		&i.TarefaPaiID,
 		&i.Prioridade,
 		&i.Complexidade,
-		&i.ProjetoID,
-		&i.SituacaoID,
-		&i.ResponsavelID,
-	)
-	return i, err
-}
-
-const atualizarTarefa = `-- name: AtualizarTarefa :one
-UPDATE tarefas t
-SET titulo = COALESCE($1::text, t.titulo),
-    descricao = COALESCE($2::text, t.descricao),
-    prioridade = COALESCE($3::text, t.prioridade),
-    complexidade = COALESCE($4::text, t.complexidade),
-    atualizado_em = CURRENT_TIMESTAMP,
-    pesquisa = to_tsvector('portuguese', concat_ws(' ',
-        p.nome, s.descricao,
-        COALESCE($1::text, t.titulo),
-        regexp_replace(COALESCE($2::text, t.descricao, ''), '<[^>]*>', ' ', 'g')))
-FROM projetos p, tarefas_situacoes s
-WHERE t.id = $5::int
-  AND p.id = t.projeto_id
-  AND s.id = t.situacao_id
-  AND (t.responsavel_id IS NULL OR t.responsavel_id = $6::int)
-RETURNING t.id, t.numero, t.ano, t.titulo, t.descricao, t.prioridade, t.complexidade, t.projeto_id, t.situacao_id, t.responsavel_id
-`
-
-type AtualizarTarefaParams struct {
-	Titulo       pgtype.Text `json:"titulo"`
-	Descricao    pgtype.Text `json:"descricao"`
-	Prioridade   pgtype.Text `json:"prioridade"`
-	Complexidade pgtype.Text `json:"complexidade"`
-	ID           int32       `json:"id"`
-	UsuarioID    int32       `json:"usuarioId"`
-}
-
-type AtualizarTarefaRow struct {
-	ID            int32       `json:"id"`
-	Numero        int32       `json:"numero"`
-	Ano           int32       `json:"ano"`
-	Titulo        string      `json:"titulo"`
-	Descricao     pgtype.Text `json:"descricao"`
-	Prioridade    string      `json:"prioridade"`
-	Complexidade  pgtype.Text `json:"complexidade"`
-	ProjetoID     int32       `json:"projetoId"`
-	SituacaoID    int32       `json:"situacaoId"`
-	ResponsavelID pgtype.Int4 `json:"responsavelId"`
-}
-
-// Atualização parcial (campos nulos mantêm o valor atual) e só em tarefa livre ou do próprio usuário.
-// Reindexa o campo de pesquisa. Sem linhas: tarefa inexistente ou de outro responsável.
-func (q *Queries) AtualizarTarefa(ctx context.Context, arg AtualizarTarefaParams) (AtualizarTarefaRow, error) {
-	row := q.db.QueryRow(ctx, atualizarTarefa,
-		arg.Titulo,
-		arg.Descricao,
-		arg.Prioridade,
-		arg.Complexidade,
-		arg.ID,
-		arg.UsuarioID,
-	)
-	var i AtualizarTarefaRow
-	err := row.Scan(
-		&i.ID,
-		&i.Numero,
-		&i.Ano,
-		&i.Titulo,
-		&i.Descricao,
-		&i.Prioridade,
-		&i.Complexidade,
-		&i.ProjetoID,
-		&i.SituacaoID,
-		&i.ResponsavelID,
+		&i.AssumidaEm,
+		&i.CriadoEm,
+		&i.AtualizadoEm,
 	)
 	return i, err
 }
 
 const concluirTarefa = `-- name: ConcluirTarefa :one
-WITH atualizada AS (
-    UPDATE tarefas
-    SET situacao_id = $1::int,
-        atualizado_em = CURRENT_TIMESTAMP
-    WHERE id = $2::int
-      AND responsavel_id = $3::int
-      AND situacao_id = $4::int
-    RETURNING id, numero, ano, titulo, descricao, prioridade, complexidade, projeto_id, situacao_id, responsavel_id
-), historico AS (
-    INSERT INTO tarefas_historico (tarefa_id, campo, valor_anterior, valor_novo, criado_por_id, motivo)
-    SELECT a.id, 'situacao',
-           (SELECT descricao FROM tarefas_situacoes WHERE id = $4::int),
-           (SELECT descricao FROM tarefas_situacoes WHERE id = $1::int),
-           $3::int,
-           $5::text
-    FROM atualizada a
-)
-SELECT id, numero, ano, titulo, descricao, prioridade, complexidade, projeto_id, situacao_id, responsavel_id
-FROM atualizada
+UPDATE tarefas
+SET situacao_id = $1::int,
+    atualizado_em = CURRENT_TIMESTAMP
+WHERE id = $2
+  AND responsavel_id = $3::int
+  AND situacao_id = $4::int
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em
 `
 
 type ConcluirTarefaParams struct {
-	SituacaoConclusaoID   int32       `json:"situacaoConclusaoId"`
-	ID                    int32       `json:"id"`
-	UsuarioID             int32       `json:"usuarioId"`
-	SituacaoEmAndamentoID int32       `json:"situacaoEmAndamentoId"`
-	Resumo                pgtype.Text `json:"resumo"`
+	SituacaoConclusaoID   int32 `json:"situacaoConclusaoId"`
+	ID                    int32 `json:"id"`
+	UsuarioID             int32 `json:"usuarioId"`
+	SituacaoEmAndamentoID int32 `json:"situacaoEmAndamentoId"`
 }
 
 type ConcluirTarefaRow struct {
-	ID            int32       `json:"id"`
-	Numero        int32       `json:"numero"`
-	Ano           int32       `json:"ano"`
-	Titulo        string      `json:"titulo"`
-	Descricao     pgtype.Text `json:"descricao"`
-	Prioridade    string      `json:"prioridade"`
-	Complexidade  pgtype.Text `json:"complexidade"`
-	ProjetoID     int32       `json:"projetoId"`
-	SituacaoID    int32       `json:"situacaoId"`
-	ResponsavelID pgtype.Int4 `json:"responsavelId"`
+	ID             int32            `json:"id"`
+	Numero         int32            `json:"numero"`
+	Ano            int32            `json:"ano"`
+	Titulo         string           `json:"titulo"`
+	Descricao      pgtype.Text      `json:"descricao"`
+	ProjetoID      int32            `json:"projetoId"`
+	CriadoPorID    int32            `json:"criadoPorId"`
+	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
+	SituacaoID     int32            `json:"situacaoId"`
+	TipoID         int32            `json:"tipoId"`
+	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
+	Prazo          pgtype.Date      `json:"prazo"`
+	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
+	Prioridade     string           `json:"prioridade"`
+	Complexidade   pgtype.Text      `json:"complexidade"`
+	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
+	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
 }
 
-// Atômico: só conclui tarefa em andamento do próprio usuário. O resumo (opcional) vai no motivo do histórico.
-// Sem linhas: tarefa inexistente, de outro responsável ou fora de andamento.
 func (q *Queries) ConcluirTarefa(ctx context.Context, arg ConcluirTarefaParams) (ConcluirTarefaRow, error) {
 	row := q.db.QueryRow(ctx, concluirTarefa,
 		arg.SituacaoConclusaoID,
 		arg.ID,
 		arg.UsuarioID,
 		arg.SituacaoEmAndamentoID,
-		arg.Resumo,
 	)
 	var i ConcluirTarefaRow
 	err := row.Scan(
@@ -207,150 +134,154 @@ func (q *Queries) ConcluirTarefa(ctx context.Context, arg ConcluirTarefaParams) 
 		&i.Ano,
 		&i.Titulo,
 		&i.Descricao,
+		&i.ProjetoID,
+		&i.CriadoPorID,
+		&i.ResponsavelID,
+		&i.SituacaoID,
+		&i.TipoID,
+		&i.InicioPrevisto,
+		&i.Prazo,
+		&i.TarefaPaiID,
 		&i.Prioridade,
 		&i.Complexidade,
-		&i.ProjetoID,
-		&i.SituacaoID,
-		&i.ResponsavelID,
+		&i.AssumidaEm,
+		&i.CriadoEm,
+		&i.AtualizadoEm,
 	)
 	return i, err
 }
 
-const criarTarefa = `-- name: CriarTarefa :one
+const createTarefa = `-- name: CreateTarefa :one
 INSERT INTO tarefas (
     numero, ano, titulo, descricao, projeto_id,
     criado_por_id, responsavel_id, situacao_id, tipo_id,
     prioridade, complexidade, pesquisa
 )
-SELECT
-    (SELECT COALESCE(MAX(numero), 0) + 1 FROM tarefas WHERE ano = EXTRACT(YEAR FROM CURRENT_DATE)::int),
-    EXTRACT(YEAR FROM CURRENT_DATE)::int,
-    $1::text,
-    $2::text,
-    p.id,
-    $3::int,
-    NULL,
-    s.id,
-    $4::int,
-    COALESCE($5::text, 'media'),
-    $6::text,
-    to_tsvector('portuguese', concat_ws(' ',
-        p.nome, s.descricao, $1::text,
-        regexp_replace(COALESCE($2::text, ''), '<[^>]*>', ' ', 'g')))
-FROM projetos p, tarefas_situacoes s
-WHERE p.id = $7::int
-  AND p.deletado_em IS NULL
-  AND s.id = $8::int
-RETURNING id, numero, ano, titulo, descricao, prioridade, complexidade, projeto_id, situacao_id, responsavel_id
+VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8,
+    COALESCE($9::text, 'media'), $10::text,
+    to_tsvector('portuguese', $11::text))
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em
 `
 
-type CriarTarefaParams struct {
-	Titulo               string      `json:"titulo"`
-	Descricao            pgtype.Text `json:"descricao"`
-	CriadoPorID          int32       `json:"criadoPorId"`
-	TipoID               int32       `json:"tipoId"`
-	Prioridade           pgtype.Text `json:"prioridade"`
-	Complexidade         pgtype.Text `json:"complexidade"`
-	ProjetoID            int32       `json:"projetoId"`
-	SituacaoDisponivelID int32       `json:"situacaoDisponivelId"`
+type CreateTarefaParams struct {
+	Numero       int32       `json:"numero"`
+	Ano          int32       `json:"ano"`
+	Titulo       string      `json:"titulo"`
+	Descricao    pgtype.Text `json:"descricao"`
+	ProjetoID    int32       `json:"projetoId"`
+	CriadoPorID  int32       `json:"criadoPorId"`
+	SituacaoID   int32       `json:"situacaoId"`
+	TipoID       int32       `json:"tipoId"`
+	Prioridade   pgtype.Text `json:"prioridade"`
+	Complexidade pgtype.Text `json:"complexidade"`
+	Pesquisa     string      `json:"pesquisa"`
 }
 
-type CriarTarefaRow struct {
-	ID            int32       `json:"id"`
-	Numero        int32       `json:"numero"`
-	Ano           int32       `json:"ano"`
-	Titulo        string      `json:"titulo"`
-	Descricao     pgtype.Text `json:"descricao"`
-	Prioridade    string      `json:"prioridade"`
-	Complexidade  pgtype.Text `json:"complexidade"`
-	ProjetoID     int32       `json:"projetoId"`
-	SituacaoID    int32       `json:"situacaoId"`
-	ResponsavelID pgtype.Int4 `json:"responsavelId"`
+type CreateTarefaRow struct {
+	ID             int32            `json:"id"`
+	Numero         int32            `json:"numero"`
+	Ano            int32            `json:"ano"`
+	Titulo         string           `json:"titulo"`
+	Descricao      pgtype.Text      `json:"descricao"`
+	ProjetoID      int32            `json:"projetoId"`
+	CriadoPorID    int32            `json:"criadoPorId"`
+	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
+	SituacaoID     int32            `json:"situacaoId"`
+	TipoID         int32            `json:"tipoId"`
+	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
+	Prazo          pgtype.Date      `json:"prazo"`
+	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
+	Prioridade     string           `json:"prioridade"`
+	Complexidade   pgtype.Text      `json:"complexidade"`
+	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
+	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
 }
 
-// Cria tarefa sem responsável na situação disponível. Número, ano e pesquisa são calculados aqui.
-// Retorna nenhuma linha se o projeto não existe (ou foi deletado) ou a situação não existe.
-func (q *Queries) CriarTarefa(ctx context.Context, arg CriarTarefaParams) (CriarTarefaRow, error) {
-	row := q.db.QueryRow(ctx, criarTarefa,
+func (q *Queries) CreateTarefa(ctx context.Context, arg CreateTarefaParams) (CreateTarefaRow, error) {
+	row := q.db.QueryRow(ctx, createTarefa,
+		arg.Numero,
+		arg.Ano,
 		arg.Titulo,
 		arg.Descricao,
+		arg.ProjetoID,
 		arg.CriadoPorID,
+		arg.SituacaoID,
 		arg.TipoID,
 		arg.Prioridade,
 		arg.Complexidade,
-		arg.ProjetoID,
-		arg.SituacaoDisponivelID,
+		arg.Pesquisa,
 	)
-	var i CriarTarefaRow
+	var i CreateTarefaRow
 	err := row.Scan(
 		&i.ID,
 		&i.Numero,
 		&i.Ano,
 		&i.Titulo,
 		&i.Descricao,
+		&i.ProjetoID,
+		&i.CriadoPorID,
+		&i.ResponsavelID,
+		&i.SituacaoID,
+		&i.TipoID,
+		&i.InicioPrevisto,
+		&i.Prazo,
+		&i.TarefaPaiID,
 		&i.Prioridade,
 		&i.Complexidade,
-		&i.ProjetoID,
-		&i.SituacaoID,
-		&i.ResponsavelID,
+		&i.AssumidaEm,
+		&i.CriadoEm,
+		&i.AtualizadoEm,
 	)
 	return i, err
 }
 
 const devolverTarefa = `-- name: DevolverTarefa :one
-WITH atualizada AS (
-    UPDATE tarefas
-    SET responsavel_id = NULL,
-        situacao_id = $1::int,
-        assumida_em = NULL,
-        atualizado_em = CURRENT_TIMESTAMP
-    WHERE id = $2::int
-      AND responsavel_id = $3::int
-      AND situacao_id = $4::int
-    RETURNING id, numero, ano, titulo, descricao, prioridade, complexidade, projeto_id, situacao_id, responsavel_id
-), historico AS (
-    INSERT INTO tarefas_historico (tarefa_id, campo, valor_anterior, valor_novo, criado_por_id, motivo)
-    SELECT a.id, 'situacao',
-           (SELECT descricao FROM tarefas_situacoes WHERE id = $4::int),
-           (SELECT descricao FROM tarefas_situacoes WHERE id = $1::int),
-           $3::int,
-           $5::text
-    FROM atualizada a
-)
-SELECT id, numero, ano, titulo, descricao, prioridade, complexidade, projeto_id, situacao_id, responsavel_id
-FROM atualizada
+UPDATE tarefas
+SET responsavel_id = NULL,
+    situacao_id = $1::int,
+    assumida_em = NULL,
+    atualizado_em = CURRENT_TIMESTAMP
+WHERE id = $2
+  AND responsavel_id = $3::int
+  AND situacao_id = $4::int
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em
 `
 
 type DevolverTarefaParams struct {
-	SituacaoDisponivelID  int32       `json:"situacaoDisponivelId"`
-	ID                    int32       `json:"id"`
-	UsuarioID             int32       `json:"usuarioId"`
-	SituacaoEmAndamentoID int32       `json:"situacaoEmAndamentoId"`
-	Motivo                pgtype.Text `json:"motivo"`
+	SituacaoDisponivelID  int32 `json:"situacaoDisponivelId"`
+	ID                    int32 `json:"id"`
+	UsuarioID             int32 `json:"usuarioId"`
+	SituacaoEmAndamentoID int32 `json:"situacaoEmAndamentoId"`
 }
 
 type DevolverTarefaRow struct {
-	ID            int32       `json:"id"`
-	Numero        int32       `json:"numero"`
-	Ano           int32       `json:"ano"`
-	Titulo        string      `json:"titulo"`
-	Descricao     pgtype.Text `json:"descricao"`
-	Prioridade    string      `json:"prioridade"`
-	Complexidade  pgtype.Text `json:"complexidade"`
-	ProjetoID     int32       `json:"projetoId"`
-	SituacaoID    int32       `json:"situacaoId"`
-	ResponsavelID pgtype.Int4 `json:"responsavelId"`
+	ID             int32            `json:"id"`
+	Numero         int32            `json:"numero"`
+	Ano            int32            `json:"ano"`
+	Titulo         string           `json:"titulo"`
+	Descricao      pgtype.Text      `json:"descricao"`
+	ProjetoID      int32            `json:"projetoId"`
+	CriadoPorID    int32            `json:"criadoPorId"`
+	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
+	SituacaoID     int32            `json:"situacaoId"`
+	TipoID         int32            `json:"tipoId"`
+	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
+	Prazo          pgtype.Date      `json:"prazo"`
+	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
+	Prioridade     string           `json:"prioridade"`
+	Complexidade   pgtype.Text      `json:"complexidade"`
+	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
+	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
 }
 
-// Atômico: só devolve tarefa em andamento do próprio usuário. O motivo (opcional) vai no histórico.
-// Sem linhas: tarefa inexistente, de outro responsável ou fora de andamento.
 func (q *Queries) DevolverTarefa(ctx context.Context, arg DevolverTarefaParams) (DevolverTarefaRow, error) {
 	row := q.db.QueryRow(ctx, devolverTarefa,
 		arg.SituacaoDisponivelID,
 		arg.ID,
 		arg.UsuarioID,
 		arg.SituacaoEmAndamentoID,
-		arg.Motivo,
 	)
 	var i DevolverTarefaRow
 	err := row.Scan(
@@ -359,67 +290,130 @@ func (q *Queries) DevolverTarefa(ctx context.Context, arg DevolverTarefaParams) 
 		&i.Ano,
 		&i.Titulo,
 		&i.Descricao,
+		&i.ProjetoID,
+		&i.CriadoPorID,
+		&i.ResponsavelID,
+		&i.SituacaoID,
+		&i.TipoID,
+		&i.InicioPrevisto,
+		&i.Prazo,
+		&i.TarefaPaiID,
 		&i.Prioridade,
 		&i.Complexidade,
-		&i.ProjetoID,
-		&i.SituacaoID,
-		&i.ResponsavelID,
+		&i.AssumidaEm,
+		&i.CriadoEm,
+		&i.AtualizadoEm,
 	)
 	return i, err
 }
 
 const getFilaConfiguracao = `-- name: GetFilaConfiguracao :one
-SELECT situacao_em_andamento_id, situacao_disponivel_id, situacao_conclusao_id
+SELECT id, situacao_em_andamento_id, situacao_disponivel_id, situacao_conclusao_id
 FROM fila_configuracao
 WHERE id = 1
 `
 
-type GetFilaConfiguracaoRow struct {
-	SituacaoEmAndamentoID pgtype.Int4 `json:"situacaoEmAndamentoId"`
-	SituacaoDisponivelID  pgtype.Int4 `json:"situacaoDisponivelId"`
-	SituacaoConclusaoID   pgtype.Int4 `json:"situacaoConclusaoId"`
+func (q *Queries) GetFilaConfiguracao(ctx context.Context) (FilaConfiguracao, error) {
+	row := q.db.QueryRow(ctx, getFilaConfiguracao)
+	var i FilaConfiguracao
+	err := row.Scan(
+		&i.ID,
+		&i.SituacaoEmAndamentoID,
+		&i.SituacaoDisponivelID,
+		&i.SituacaoConclusaoID,
+	)
+	return i, err
 }
 
-// Situações usadas pela fila (disponível, em andamento, concluída). Podem estar nulas se não configuradas.
-func (q *Queries) GetFilaConfiguracao(ctx context.Context) (GetFilaConfiguracaoRow, error) {
-	row := q.db.QueryRow(ctx, getFilaConfiguracao)
-	var i GetFilaConfiguracaoRow
-	err := row.Scan(&i.SituacaoEmAndamentoID, &i.SituacaoDisponivelID, &i.SituacaoConclusaoID)
+const getMaxNumeroTarefaByAno = `-- name: GetMaxNumeroTarefaByAno :one
+SELECT COALESCE(MAX(numero), 0) FROM tarefas WHERE ano = $1
+`
+
+func (q *Queries) GetMaxNumeroTarefaByAno(ctx context.Context, ano int32) (interface{}, error) {
+	row := q.db.QueryRow(ctx, getMaxNumeroTarefaByAno, ano)
+	var coalesce interface{}
+	err := row.Scan(&coalesce)
+	return coalesce, err
+}
+
+const getProjetoById = `-- name: GetProjetoById :one
+SELECT id, nome, detalhes, criado_em, deletado_em, atualizado_em FROM projetos
+WHERE id = $1 limit 1
+`
+
+type GetProjetoByIdRow struct {
+	ID           int32            `json:"id"`
+	Nome         string           `json:"nome"`
+	Detalhes     pgtype.Text      `json:"detalhes"`
+	CriadoEm     pgtype.Timestamp `json:"criadoEm"`
+	DeletadoEm   pgtype.Timestamp `json:"deletadoEm"`
+	AtualizadoEm pgtype.Timestamp `json:"atualizadoEm"`
+}
+
+func (q *Queries) GetProjetoById(ctx context.Context, id int32) (GetProjetoByIdRow, error) {
+	row := q.db.QueryRow(ctx, getProjetoById, id)
+	var i GetProjetoByIdRow
+	err := row.Scan(
+		&i.ID,
+		&i.Nome,
+		&i.Detalhes,
+		&i.CriadoEm,
+		&i.DeletadoEm,
+		&i.AtualizadoEm,
+	)
 	return i, err
 }
 
 const getTarefaById = `-- name: GetTarefaById :one
-SELECT t.id, t.numero, t.ano, t.titulo, t.descricao,
-       t.prioridade, t.complexidade, t.prazo,
-       t.projeto_id, p.nome AS projeto_nome, p.detalhes AS projeto_detalhes,
+SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
+       t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
+       t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
+       t.criado_em, t.atualizado_em,
+       p.nome AS projeto_nome,
+       u_criado.nome AS criado_por_nome,
+       u_resp.nome AS responsavel_nome,
        s.descricao AS situacao_descricao,
        s.encerra_tarefa AS situacao_encerra_tarefa,
-       t.responsavel_id
+       s.cor AS situacao_cor,
+       tp.descricao AS tipo_descricao
 FROM tarefas t
 JOIN projetos p ON p.id = t.projeto_id
+JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
-WHERE t.id = $1
-LIMIT 1
+JOIN tarefas_tipo tp ON tp.id = t.tipo_id
+WHERE t.id = $1 limit 1
 `
 
 type GetTarefaByIdRow struct {
-	ID                    int32       `json:"id"`
-	Numero                int32       `json:"numero"`
-	Ano                   int32       `json:"ano"`
-	Titulo                string      `json:"titulo"`
-	Descricao             pgtype.Text `json:"descricao"`
-	Prioridade            string      `json:"prioridade"`
-	Complexidade          pgtype.Text `json:"complexidade"`
-	Prazo                 pgtype.Date `json:"prazo"`
-	ProjetoID             int32       `json:"projetoId"`
-	ProjetoNome           string      `json:"projetoNome"`
-	ProjetoDetalhes       pgtype.Text `json:"projetoDetalhes"`
-	SituacaoDescricao     string      `json:"situacaoDescricao"`
-	SituacaoEncerraTarefa pgtype.Bool `json:"situacaoEncerraTarefa"`
-	ResponsavelID         pgtype.Int4 `json:"responsavelId"`
+	ID                    int32            `json:"id"`
+	Numero                int32            `json:"numero"`
+	Ano                   int32            `json:"ano"`
+	Titulo                string           `json:"titulo"`
+	Descricao             pgtype.Text      `json:"descricao"`
+	ProjetoID             int32            `json:"projetoId"`
+	CriadoPorID           int32            `json:"criadoPorId"`
+	ResponsavelID         pgtype.Int4      `json:"responsavelId"`
+	SituacaoID            int32            `json:"situacaoId"`
+	TipoID                int32            `json:"tipoId"`
+	InicioPrevisto        pgtype.Date      `json:"inicioPrevisto"`
+	Prazo                 pgtype.Date      `json:"prazo"`
+	TarefaPaiID           pgtype.Int4      `json:"tarefaPaiId"`
+	Prioridade            string           `json:"prioridade"`
+	Complexidade          pgtype.Text      `json:"complexidade"`
+	AssumidaEm            pgtype.Timestamp `json:"assumidaEm"`
+	CriadoEm              pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm          pgtype.Timestamp `json:"atualizadoEm"`
+	ProjetoNome           string           `json:"projetoNome"`
+	CriadoPorNome         string           `json:"criadoPorNome"`
+	ResponsavelNome       pgtype.Text      `json:"responsavelNome"`
+	SituacaoDescricao     string           `json:"situacaoDescricao"`
+	SituacaoEncerraTarefa pgtype.Bool      `json:"situacaoEncerraTarefa"`
+	SituacaoCor           pgtype.Text      `json:"situacaoCor"`
+	TipoDescricao         string           `json:"tipoDescricao"`
 }
 
-// Tarefa completa para execução, com o contexto do projeto (projetos.detalhes).
 func (q *Queries) GetTarefaById(ctx context.Context, id int32) (GetTarefaByIdRow, error) {
 	row := q.db.QueryRow(ctx, getTarefaById, id)
 	var i GetTarefaByIdRow
@@ -429,35 +423,60 @@ func (q *Queries) GetTarefaById(ctx context.Context, id int32) (GetTarefaByIdRow
 		&i.Ano,
 		&i.Titulo,
 		&i.Descricao,
+		&i.ProjetoID,
+		&i.CriadoPorID,
+		&i.ResponsavelID,
+		&i.SituacaoID,
+		&i.TipoID,
+		&i.InicioPrevisto,
+		&i.Prazo,
+		&i.TarefaPaiID,
 		&i.Prioridade,
 		&i.Complexidade,
-		&i.Prazo,
-		&i.ProjetoID,
+		&i.AssumidaEm,
+		&i.CriadoEm,
+		&i.AtualizadoEm,
 		&i.ProjetoNome,
-		&i.ProjetoDetalhes,
+		&i.CriadoPorNome,
+		&i.ResponsavelNome,
 		&i.SituacaoDescricao,
 		&i.SituacaoEncerraTarefa,
-		&i.ResponsavelID,
+		&i.SituacaoCor,
+		&i.TipoDescricao,
 	)
 	return i, err
 }
 
-const getTipoPadrao = `-- name: GetTipoPadrao :one
-SELECT id FROM tarefas_tipo ORDER BY id LIMIT 1
+const getTarefaSituacaoById = `-- name: GetTarefaSituacaoById :one
+SELECT id, descricao, encerra_tarefa, cor, criado_em, atualizado_em FROM tarefas_situacoes
+WHERE id = $1 limit 1
 `
 
-// tipo_id é NOT NULL e o agente não escolhe tipo: usa o primeiro cadastrado.
-func (q *Queries) GetTipoPadrao(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, getTipoPadrao)
-	var id int32
-	err := row.Scan(&id)
-	return id, err
+type GetTarefaSituacaoByIdRow struct {
+	ID            int32            `json:"id"`
+	Descricao     string           `json:"descricao"`
+	EncerraTarefa pgtype.Bool      `json:"encerraTarefa"`
+	Cor           pgtype.Text      `json:"cor"`
+	CriadoEm      pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm  pgtype.Timestamp `json:"atualizadoEm"`
+}
+
+func (q *Queries) GetTarefaSituacaoById(ctx context.Context, id int32) (GetTarefaSituacaoByIdRow, error) {
+	row := q.db.QueryRow(ctx, getTarefaSituacaoById, id)
+	var i GetTarefaSituacaoByIdRow
+	err := row.Scan(
+		&i.ID,
+		&i.Descricao,
+		&i.EncerraTarefa,
+		&i.Cor,
+		&i.CriadoEm,
+		&i.AtualizadoEm,
+	)
+	return i, err
 }
 
 const listProjetos = `-- name: ListProjetos :many
-
-SELECT id, nome
-FROM projetos
+SELECT id, nome FROM projetos
 WHERE deletado_em IS NULL
 ORDER BY nome
 `
@@ -467,9 +486,6 @@ type ListProjetosRow struct {
 	Nome string `json:"nome"`
 }
 
-// Queries do agente (tools MCP): só o que ele precisa para escolher, criar, executar e concluir tarefas.
-// Cada escrita é um único statement; guardas de concorrência ficam no WHERE.
-// Necessário para o agente descobrir o projeto_id ao criar uma tarefa.
 func (q *Queries) ListProjetos(ctx context.Context) ([]ListProjetosRow, error) {
 	rows, err := q.db.Query(ctx, listProjetos)
 	if err != nil {
@@ -490,63 +506,115 @@ func (q *Queries) ListProjetos(ctx context.Context) ([]ListProjetosRow, error) {
 	return items, nil
 }
 
+const listTarefaTipos = `-- name: ListTarefaTipos :many
+SELECT id, descricao, criado_em, atualizado_em FROM tarefas_tipo
+ORDER BY descricao
+`
+
+func (q *Queries) ListTarefaTipos(ctx context.Context) ([]TarefasTipo, error) {
+	rows, err := q.db.Query(ctx, listTarefaTipos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TarefasTipo
+	for rows.Next() {
+		var i TarefasTipo
+		if err := rows.Scan(
+			&i.ID,
+			&i.Descricao,
+			&i.CriadoEm,
+			&i.AtualizadoEm,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTarefas = `-- name: ListTarefas :many
-SELECT t.id, t.numero, t.ano, t.titulo,
-       t.prioridade, t.complexidade,
-       t.projeto_id, p.nome AS projeto_nome,
+SELECT t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id,
+       t.criado_por_id, t.responsavel_id, t.situacao_id, t.tipo_id,
+       t.inicio_previsto, t.prazo, t.tarefa_pai_id,
+       t.prioridade, t.complexidade, t.assumida_em,
+       t.criado_em, t.atualizado_em,
+       p.nome AS projeto_nome,
+       u_criado.nome AS criado_por_nome,
+       u_resp.nome AS responsavel_nome,
        s.descricao AS situacao_descricao,
-       t.responsavel_id
+       s.encerra_tarefa AS situacao_encerra_tarefa,
+       s.cor AS situacao_cor,
+       tp.descricao AS tipo_descricao
 FROM tarefas t
 JOIN projetos p ON p.id = t.projeto_id
+JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
+LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
-WHERE ($1::int IS NULL OR t.projeto_id = $1::int)
-  AND ($2::int IS NULL OR t.responsavel_id = $2::int)
-  AND (
-    CASE WHEN $3::int IS NULL
-      THEN s.encerra_tarefa = FALSE
-      ELSE t.situacao_id = $3::int
-    END
-  )
+JOIN tarefas_tipo tp ON tp.id = t.tipo_id
+WHERE ($1::int IS NULL OR t.responsavel_id = $1)
+  AND ($2::int IS NULL OR t.situacao_id = $2)
+  AND ($3::int IS NULL OR t.projeto_id = $3)
   AND (
     $4::text IS NULL
     OR t.pesquisa @@ websearch_to_tsquery('portuguese', $4::text)
   )
+  AND ($5::bool = TRUE OR s.encerra_tarefa = FALSE)
 ORDER BY
   CASE t.prioridade WHEN 'alta' THEN 3 WHEN 'media' THEN 2 ELSE 1 END DESC,
   t.criado_em ASC,
   t.id ASC
-LIMIT $5::int
+LIMIT $6::int
 `
 
 type ListTarefasParams struct {
-	ProjetoID     pgtype.Int4 `json:"projetoId"`
-	ResponsavelID pgtype.Int4 `json:"responsavelId"`
-	SituacaoID    pgtype.Int4 `json:"situacaoId"`
-	Busca         pgtype.Text `json:"busca"`
-	Limite        int32       `json:"limite"`
+	ResponsavelID     pgtype.Int4 `json:"responsavelId"`
+	SituacaoID        pgtype.Int4 `json:"situacaoId"`
+	ProjetoID         pgtype.Int4 `json:"projetoId"`
+	Busca             pgtype.Text `json:"busca"`
+	IncluirEncerradas bool        `json:"incluirEncerradas"`
+	Limite            int32       `json:"limite"`
 }
 
 type ListTarefasRow struct {
-	ID                int32       `json:"id"`
-	Numero            int32       `json:"numero"`
-	Ano               int32       `json:"ano"`
-	Titulo            string      `json:"titulo"`
-	Prioridade        string      `json:"prioridade"`
-	Complexidade      pgtype.Text `json:"complexidade"`
-	ProjetoID         int32       `json:"projetoId"`
-	ProjetoNome       string      `json:"projetoNome"`
-	SituacaoDescricao string      `json:"situacaoDescricao"`
-	ResponsavelID     pgtype.Int4 `json:"responsavelId"`
+	ID                    int32            `json:"id"`
+	Numero                int32            `json:"numero"`
+	Ano                   int32            `json:"ano"`
+	Titulo                string           `json:"titulo"`
+	Descricao             pgtype.Text      `json:"descricao"`
+	ProjetoID             int32            `json:"projetoId"`
+	CriadoPorID           int32            `json:"criadoPorId"`
+	ResponsavelID         pgtype.Int4      `json:"responsavelId"`
+	SituacaoID            int32            `json:"situacaoId"`
+	TipoID                int32            `json:"tipoId"`
+	InicioPrevisto        pgtype.Date      `json:"inicioPrevisto"`
+	Prazo                 pgtype.Date      `json:"prazo"`
+	TarefaPaiID           pgtype.Int4      `json:"tarefaPaiId"`
+	Prioridade            string           `json:"prioridade"`
+	Complexidade          pgtype.Text      `json:"complexidade"`
+	AssumidaEm            pgtype.Timestamp `json:"assumidaEm"`
+	CriadoEm              pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm          pgtype.Timestamp `json:"atualizadoEm"`
+	ProjetoNome           string           `json:"projetoNome"`
+	CriadoPorNome         string           `json:"criadoPorNome"`
+	ResponsavelNome       pgtype.Text      `json:"responsavelNome"`
+	SituacaoDescricao     string           `json:"situacaoDescricao"`
+	SituacaoEncerraTarefa pgtype.Bool      `json:"situacaoEncerraTarefa"`
+	SituacaoCor           pgtype.Text      `json:"situacaoCor"`
+	TipoDescricao         string           `json:"tipoDescricao"`
 }
 
-// Lista compacta (sem descrição). Sem situacao_id, exclui tarefas encerradas.
 // Ordem: prioridade (alta primeiro), mais antiga primeiro.
 func (q *Queries) ListTarefas(ctx context.Context, arg ListTarefasParams) ([]ListTarefasRow, error) {
 	rows, err := q.db.Query(ctx, listTarefas,
-		arg.ProjetoID,
 		arg.ResponsavelID,
 		arg.SituacaoID,
+		arg.ProjetoID,
 		arg.Busca,
+		arg.IncluirEncerradas,
 		arg.Limite,
 	)
 	if err != nil {
@@ -561,12 +629,27 @@ func (q *Queries) ListTarefas(ctx context.Context, arg ListTarefasParams) ([]Lis
 			&i.Numero,
 			&i.Ano,
 			&i.Titulo,
+			&i.Descricao,
+			&i.ProjetoID,
+			&i.CriadoPorID,
+			&i.ResponsavelID,
+			&i.SituacaoID,
+			&i.TipoID,
+			&i.InicioPrevisto,
+			&i.Prazo,
+			&i.TarefaPaiID,
 			&i.Prioridade,
 			&i.Complexidade,
-			&i.ProjetoID,
+			&i.AssumidaEm,
+			&i.CriadoEm,
+			&i.AtualizadoEm,
 			&i.ProjetoNome,
+			&i.CriadoPorNome,
+			&i.ResponsavelNome,
 			&i.SituacaoDescricao,
-			&i.ResponsavelID,
+			&i.SituacaoEncerraTarefa,
+			&i.SituacaoCor,
+			&i.TipoDescricao,
 		); err != nil {
 			return nil, err
 		}
@@ -576,4 +659,82 @@ func (q *Queries) ListTarefas(ctx context.Context, arg ListTarefasParams) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateTarefa = `-- name: UpdateTarefa :one
+UPDATE tarefas
+SET titulo = $2,
+    descricao = $3,
+    prioridade = $4,
+    complexidade = $5,
+    pesquisa = to_tsvector('portuguese', $6::text),
+    atualizado_em = CURRENT_TIMESTAMP
+WHERE id = $1
+  AND (responsavel_id IS NULL OR responsavel_id = $7::int)
+RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em
+`
+
+type UpdateTarefaParams struct {
+	ID           int32       `json:"id"`
+	Titulo       string      `json:"titulo"`
+	Descricao    pgtype.Text `json:"descricao"`
+	Prioridade   string      `json:"prioridade"`
+	Complexidade pgtype.Text `json:"complexidade"`
+	Pesquisa     string      `json:"pesquisa"`
+	UsuarioID    int32       `json:"usuarioId"`
+}
+
+type UpdateTarefaRow struct {
+	ID             int32            `json:"id"`
+	Numero         int32            `json:"numero"`
+	Ano            int32            `json:"ano"`
+	Titulo         string           `json:"titulo"`
+	Descricao      pgtype.Text      `json:"descricao"`
+	ProjetoID      int32            `json:"projetoId"`
+	CriadoPorID    int32            `json:"criadoPorId"`
+	ResponsavelID  pgtype.Int4      `json:"responsavelId"`
+	SituacaoID     int32            `json:"situacaoId"`
+	TipoID         int32            `json:"tipoId"`
+	InicioPrevisto pgtype.Date      `json:"inicioPrevisto"`
+	Prazo          pgtype.Date      `json:"prazo"`
+	TarefaPaiID    pgtype.Int4      `json:"tarefaPaiId"`
+	Prioridade     string           `json:"prioridade"`
+	Complexidade   pgtype.Text      `json:"complexidade"`
+	AssumidaEm     pgtype.Timestamp `json:"assumidaEm"`
+	CriadoEm       pgtype.Timestamp `json:"criadoEm"`
+	AtualizadoEm   pgtype.Timestamp `json:"atualizadoEm"`
+}
+
+func (q *Queries) UpdateTarefa(ctx context.Context, arg UpdateTarefaParams) (UpdateTarefaRow, error) {
+	row := q.db.QueryRow(ctx, updateTarefa,
+		arg.ID,
+		arg.Titulo,
+		arg.Descricao,
+		arg.Prioridade,
+		arg.Complexidade,
+		arg.Pesquisa,
+		arg.UsuarioID,
+	)
+	var i UpdateTarefaRow
+	err := row.Scan(
+		&i.ID,
+		&i.Numero,
+		&i.Ano,
+		&i.Titulo,
+		&i.Descricao,
+		&i.ProjetoID,
+		&i.CriadoPorID,
+		&i.ResponsavelID,
+		&i.SituacaoID,
+		&i.TipoID,
+		&i.InicioPrevisto,
+		&i.Prazo,
+		&i.TarefaPaiID,
+		&i.Prioridade,
+		&i.Complexidade,
+		&i.AssumidaEm,
+		&i.CriadoEm,
+		&i.AtualizadoEm,
+	)
+	return i, err
 }

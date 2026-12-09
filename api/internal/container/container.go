@@ -167,7 +167,7 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 
 	mcphandler.NewToolHandler(mcphandler.ToolHandlerConfig{
 		Router:      cfg.RootRouter,
-		Service:     mcpservice.NewToolService(mcpDB),
+		Service:     mcpservice.NewToolService(mcpDB, mcpDB, mcpDB, mcpDB, mcpDB, tarefaHistoricoService),
 		AuthService: authService,
 	})
 

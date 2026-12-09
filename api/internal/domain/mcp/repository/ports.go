@@ -4,21 +4,39 @@ import (
 	"context"
 )
 
-// IToolRepository reúne tudo o que as tools do agente (MCP) precisam, leitura e escrita.
-type IToolRepository interface {
-	ListProjetos(ctx context.Context) ([]ListProjetosRow, error)
-	ListTarefas(ctx context.Context, arg ListTarefasParams) ([]ListTarefasRow, error)
+type ITarefaRepository interface {
+	CreateTarefa(ctx context.Context, arg CreateTarefaParams) (CreateTarefaRow, error)
 	GetTarefaById(ctx context.Context, id int32) (GetTarefaByIdRow, error)
-	GetFilaConfiguracao(ctx context.Context) (GetFilaConfiguracaoRow, error)
-	GetTipoPadrao(ctx context.Context) (int32, error)
-	CriarTarefa(ctx context.Context, arg CriarTarefaParams) (CriarTarefaRow, error)
-	AtualizarTarefa(ctx context.Context, arg AtualizarTarefaParams) (AtualizarTarefaRow, error)
+	ListTarefas(ctx context.Context, arg ListTarefasParams) ([]ListTarefasRow, error)
+	UpdateTarefa(ctx context.Context, arg UpdateTarefaParams) (UpdateTarefaRow, error)
 	AssumirTarefa(ctx context.Context, arg AssumirTarefaParams) (AssumirTarefaRow, error)
-	ConcluirTarefa(ctx context.Context, arg ConcluirTarefaParams) (ConcluirTarefaRow, error)
 	DevolverTarefa(ctx context.Context, arg DevolverTarefaParams) (DevolverTarefaRow, error)
+	ConcluirTarefa(ctx context.Context, arg ConcluirTarefaParams) (ConcluirTarefaRow, error)
+	GetMaxNumeroTarefaByAno(ctx context.Context, ano int32) (interface{}, error)
+}
+
+type IFilaConfiguracaoRepository interface {
+	GetFilaConfiguracao(ctx context.Context) (FilaConfiguracao, error)
+}
+
+type ITarefaSituacaoRepository interface {
+	GetTarefaSituacaoById(ctx context.Context, id int32) (GetTarefaSituacaoByIdRow, error)
+}
+
+type ITarefaTipoRepository interface {
+	ListTarefaTipos(ctx context.Context) ([]TarefasTipo, error)
+}
+
+type IProjetoRepository interface {
+	ListProjetos(ctx context.Context) ([]ListProjetosRow, error)
+	GetProjetoById(ctx context.Context, id int32) (GetProjetoByIdRow, error)
 }
 
 // Garante em tempo de compilação que o código gerado pelo sqlc implementa as interfaces do domínio.
 var (
-	_ IToolRepository = (*Queries)(nil)
+	_ ITarefaRepository           = (*Queries)(nil)
+	_ IFilaConfiguracaoRepository = (*Queries)(nil)
+	_ ITarefaSituacaoRepository   = (*Queries)(nil)
+	_ ITarefaTipoRepository       = (*Queries)(nil)
+	_ IProjetoRepository          = (*Queries)(nil)
 )
