@@ -89,7 +89,7 @@ export function Usuarios() {
     try {
       setTokenAgente(await gerarToken<TokenAgente>());
     } catch {
-      toast.error('Erro ao gerar token MCP');
+      toast.error('Erro ao conectar agente');
     }
   };
 
@@ -111,15 +111,15 @@ export function Usuarios() {
         <p className="text-gray-500">Gerencie os usuários do sistema</p>
       </div>
 
-      <Card title="Token MCP">
+      <Card title="Conectar agente">
         <div className="space-y-3">
           <p className="text-sm text-gray-500">
-            Gere um token para conectar um agente ao MCP com a sua conta.
+            Conecte um agente ao MCP com a sua conta. O acesso é feito por um token temporário.
           </p>
           {tokenAgente && expiraEm ? (
             <>
               <FormInput
-                aria-label="Token MCP gerado"
+                aria-label="Token de acesso do agente"
                 className="font-mono"
                 value={tokenAgente.token}
                 readOnly
@@ -142,7 +142,7 @@ export function Usuarios() {
           ) : (
             <Button type="button" isLoading={gerandoToken} onClick={handleGerarToken}>
               <KeyRound size={16} aria-hidden="true" />
-              {gerandoToken ? 'Gerando token…' : 'Gerar token MCP'}
+              {gerandoToken ? 'Conectando…' : 'Conectar agente'}
             </Button>
           )}
         </div>

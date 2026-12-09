@@ -8,7 +8,6 @@ import (
 	"tasks/internal/domain/mcp/repository"
 	tarefaservice "tasks/internal/domain/tarefas/service"
 	"tasks/internal/utils"
-	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -104,30 +103,11 @@ type AtualizarTarefaInput struct {
 }
 
 type ToolService struct {
-	tarefaRepository   repository.ITarefaRepository
-	configRepository   repository.IFilaConfiguracaoRepository
-	situacaoRepository repository.ITarefaSituacaoRepository
-	tipoRepository     repository.ITarefaTipoRepository
-	projetoRepository  repository.IProjetoRepository
-	historicoService   *tarefaservice.TarefaHistoricoService
+	repository repository.IToolRepository
 }
 
-func NewToolService(
-	tarefaRepo repository.ITarefaRepository,
-	configRepo repository.IFilaConfiguracaoRepository,
-	situacaoRepo repository.ITarefaSituacaoRepository,
-	tipoRepo repository.ITarefaTipoRepository,
-	projetoRepo repository.IProjetoRepository,
-	historico *tarefaservice.TarefaHistoricoService,
-) *ToolService {
-	return &ToolService{
-		tarefaRepository:   tarefaRepo,
-		configRepository:   configRepo,
-		situacaoRepository: situacaoRepo,
-		tipoRepository:     tipoRepo,
-		projetoRepository:  projetoRepo,
-		historicoService:   historico,
-	}
+func NewToolService(repo repository.IToolRepository) *ToolService {
+	return &ToolService{repository: repo}
 }
 
 type configFila struct {
@@ -137,7 +117,7 @@ type configFila struct {
 }
 
 func (t *ToolService) carregarFila(ctx context.Context) (configFila, error) {
-	c, err := t.configRepository.GetFilaConfiguracao(ctx)
+	c, err := t.repository.GetFilaConfiguracao(ctx)
 	if err != nil {
 		return configFila{}, fmt.Errorf("erro ao buscar configuracao da fila: %w", err)
 	}
@@ -152,7 +132,7 @@ func (t *ToolService) carregarFila(ctx context.Context) (configFila, error) {
 }
 
 func (t *ToolService) ListarProjetos(ctx context.Context) ([]ToolProjeto, error) {
-	rows, err := t.projetoRepository.ListProjetos(ctx)
+	rows, err := t.repository.ListProjetos(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao listar projetos: %w", err)
 	}
@@ -180,8 +160,6 @@ func (t *ToolService) ListarTarefas(ctx context.Context, usuarioID int32, in Lis
 			return nil, err
 		}
 		params.SituacaoID = pgtype.Int4{Int32: fila.disponivelID, Valid: true}
-		// Com situação explícita, a própria situação define o que aparece.
-		params.IncluirEncerradas = true
 	case StatusMinhas:
 		params.ResponsavelID = pgtype.Int4{Int32: usuarioID, Valid: true}
 	case StatusAbertas:
@@ -189,7 +167,7 @@ func (t *ToolService) ListarTarefas(ctx context.Context, usuarioID int32, in Lis
 		return nil, fmt.Errorf("%w: status deve ser %q, %q ou %q", utils.ErrParametroInvalido, StatusDisponiveis, StatusMinhas, StatusAbertas)
 	}
 
-	linhas, err := t.tarefaRepository.ListTarefas(ctx, params)
+	linhas, err := t.repository.ListTarefas(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao listar tarefas: %w", err)
 	}
@@ -212,17 +190,12 @@ func (t *ToolService) ListarTarefas(ctx context.Context, usuarioID int32, in Lis
 }
 
 func (t *ToolService) BuscarTarefa(ctx context.Context, usuarioID, id int32) (*ToolTarefa, error) {
-	l, err := t.tarefaRepository.GetTarefaById(ctx, id)
+	l, err := t.repository.GetTarefaById(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, utils.ErrTarefaNaoEncontrada
 		}
 		return nil, fmt.Errorf("erro ao buscar tarefa: %w", err)
-	}
-
-	projeto, err := t.projetoRepository.GetProjetoById(ctx, l.ProjetoID)
-	if err != nil {
-		return nil, fmt.Errorf("erro ao buscar projeto: %w", err)
 	}
 
 	tarefa := &ToolTarefa{
@@ -234,7 +207,7 @@ func (t *ToolService) BuscarTarefa(ctx context.Context, usuarioID, id int32) (*T
 		Complexidade:    l.Complexidade.String,
 		ProjetoID:       l.ProjetoID,
 		ProjetoNome:     l.ProjetoNome,
-		ProjetoDetalhes: truncar(projeto.Detalhes.String, projetoDetalhesMaxRunas),
+		ProjetoDetalhes: truncar(l.ProjetoDetalhes.String, projetoDetalhesMaxRunas),
 		Situacao:        l.SituacaoDescricao,
 		Encerrada:       l.SituacaoEncerraTarefa.Valid && l.SituacaoEncerraTarefa.Bool,
 		Responsavel:     responsavel(l.ResponsavelID, usuarioID),
@@ -264,48 +237,28 @@ func (t *ToolService) CriarTarefa(ctx context.Context, usuarioID int32, in Criar
 		return nil, err
 	}
 
-	projeto, err := t.projetoRepository.GetProjetoById(ctx, in.ProjetoID)
+	tipoID, err := t.repository.GetTipoPadrao(ctx)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errors.New("nenhum tipo de tarefa cadastrado: cadastre ao menos um tipo antes de criar tarefas")
+		}
+		return nil, fmt.Errorf("erro ao buscar tipo de tarefa: %w", err)
+	}
+
+	tarefa, err := t.repository.CriarTarefa(ctx, repository.CriarTarefaParams{
+		Titulo:               titulo,
+		Descricao:            descricaoParaGravar(in.Descricao),
+		CriadoPorID:          usuarioID,
+		TipoID:               tipoID,
+		ProjetoID:            in.ProjetoID,
+		SituacaoDisponivelID: fila.disponivelID,
+		Prioridade:           prioridade,
+		Complexidade:         complexidade,
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("%w: projeto nao encontrado (use listar_projetos)", utils.ErrParametroInvalido)
 		}
-		return nil, fmt.Errorf("erro ao buscar projeto: %w", err)
-	}
-	if projeto.DeletadoEm.Valid {
-		return nil, fmt.Errorf("%w: projeto nao encontrado (use listar_projetos)", utils.ErrParametroInvalido)
-	}
-
-	situacao, err := t.situacaoRepository.GetTarefaSituacaoById(ctx, fila.disponivelID)
-	if err != nil {
-		return nil, fmt.Errorf("erro ao buscar situacao disponivel: %w", err)
-	}
-
-	tipoID, err := t.tipoPadrao(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	ano := int32(time.Now().Year())
-	numero, err := t.proximoNumero(ctx, ano)
-	if err != nil {
-		return nil, err
-	}
-
-	descricao := descricaoParaGravar(in.Descricao)
-	tarefa, err := t.tarefaRepository.CreateTarefa(ctx, repository.CreateTarefaParams{
-		Numero:       numero,
-		Ano:          ano,
-		Titulo:       titulo,
-		Descricao:    descricao,
-		ProjetoID:    in.ProjetoID,
-		CriadoPorID:  usuarioID,
-		SituacaoID:   fila.disponivelID,
-		TipoID:       tipoID,
-		Prioridade:   prioridade,
-		Complexidade: complexidade,
-		Pesquisa:     textoPesquisa(projeto.Nome, situacao.Descricao, titulo, descricao.String),
-	})
-	if err != nil {
 		return nil, fmt.Errorf("erro ao criar tarefa: %w", err)
 	}
 
@@ -318,68 +271,43 @@ func (t *ToolService) AtualizarTarefa(ctx context.Context, usuarioID int32, in A
 		return nil, fmt.Errorf("%w: id e obrigatorio", utils.ErrParametroInvalido)
 	}
 
-	var novoTitulo pgtype.Text
+	var titulo pgtype.Text
 	if strings.TrimSpace(in.Titulo) != "" {
 		valido, err := validarTitulo(in.Titulo)
 		if err != nil {
 			return nil, err
 		}
-		novoTitulo = pgtype.Text{String: valido, Valid: true}
+		titulo = pgtype.Text{String: valido, Valid: true}
 	}
-	novaPrioridade, novaComplexidade, err := validarAtributos(in.Prioridade, in.Complexidade, false)
+	prioridade, complexidade, err := validarAtributos(in.Prioridade, in.Complexidade, false)
 	if err != nil {
 		return nil, err
 	}
-	novaDescricao := descricaoParaGravar(in.Descricao)
+	descricao := descricaoParaGravar(in.Descricao)
 
-	if !novoTitulo.Valid && !novaDescricao.Valid && !novaPrioridade.Valid && !novaComplexidade.Valid {
+	if !titulo.Valid && !descricao.Valid && !prioridade.Valid && !complexidade.Valid {
 		return nil, fmt.Errorf("%w: informe ao menos um campo para atualizar", utils.ErrParametroInvalido)
 	}
 
-	atual, err := t.tarefaRepository.GetTarefaById(ctx, in.ID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, utils.ErrTarefaNaoEncontrada
-		}
-		return nil, fmt.Errorf("erro ao buscar tarefa: %w", err)
-	}
-	if atual.ResponsavelID.Valid && atual.ResponsavelID.Int32 != usuarioID {
-		return nil, utils.ErrTarefaJaAssumida
-	}
-
-	// Campos não informados mantêm o valor atual.
-	titulo := atual.Titulo
-	if novoTitulo.Valid {
-		titulo = novoTitulo.String
-	}
-	descricao := atual.Descricao
-	if novaDescricao.Valid {
-		descricao = novaDescricao
-	}
-	prioridade := atual.Prioridade
-	if novaPrioridade.Valid {
-		prioridade = novaPrioridade.String
-	}
-	complexidade := atual.Complexidade
-	if novaComplexidade.Valid {
-		complexidade = novaComplexidade
-	}
-
-	tarefa, err := t.tarefaRepository.UpdateTarefa(ctx, repository.UpdateTarefaParams{
+	tarefa, err := t.repository.AtualizarTarefa(ctx, repository.AtualizarTarefaParams{
 		ID:           in.ID,
 		UsuarioID:    usuarioID,
 		Titulo:       titulo,
 		Descricao:    descricao,
 		Prioridade:   prioridade,
 		Complexidade: complexidade,
-		Pesquisa:     textoPesquisa(atual.ProjetoNome, atual.SituacaoDescricao, titulo, descricao.String),
 	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			// Outro usuário assumiu a tarefa entre a leitura e a escrita.
-			return nil, utils.ErrTarefaJaAssumida
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("erro ao atualizar tarefa: %w", err)
 		}
-		return nil, fmt.Errorf("erro ao atualizar tarefa: %w", err)
+		if _, errLeitura := t.repository.GetTarefaById(ctx, in.ID); errLeitura != nil {
+			if errors.Is(errLeitura, pgx.ErrNoRows) {
+				return nil, utils.ErrTarefaNaoEncontrada
+			}
+			return nil, fmt.Errorf("erro ao diagnosticar tarefa: %w", errLeitura)
+		}
+		return nil, utils.ErrTarefaJaAssumida
 	}
 
 	return resultado(tarefa.ID, tarefa.Numero, tarefa.Ano, tarefa.Titulo, tarefa.Prioridade, tarefa.Complexidade, "tarefa atualizada"), nil
@@ -392,7 +320,7 @@ func (t *ToolService) AssumirTarefa(ctx context.Context, usuarioID, id int32) (*
 		return nil, err
 	}
 
-	tarefa, err := t.tarefaRepository.AssumirTarefa(ctx, repository.AssumirTarefaParams{
+	tarefa, err := t.repository.AssumirTarefa(ctx, repository.AssumirTarefaParams{
 		ID:                    id,
 		UsuarioID:             usuarioID,
 		SituacaoEmAndamentoID: fila.emAndamentoID,
@@ -405,7 +333,6 @@ func (t *ToolService) AssumirTarefa(ctx context.Context, usuarioID, id int32) (*
 		return nil, t.diagnosticarAssumir(ctx, id, usuarioID)
 	}
 
-	t.registrarMudancaSituacao(ctx, tarefa.ID, usuarioID, fila.disponivelID, fila.emAndamentoID, nil)
 	return resultado(tarefa.ID, tarefa.Numero, tarefa.Ano, tarefa.Titulo, tarefa.Prioridade, tarefa.Complexidade, "tarefa assumida e em andamento"), nil
 }
 
@@ -416,11 +343,12 @@ func (t *ToolService) ConcluirTarefa(ctx context.Context, usuarioID, id int32, r
 		return nil, err
 	}
 
-	tarefa, err := t.tarefaRepository.ConcluirTarefa(ctx, repository.ConcluirTarefaParams{
+	tarefa, err := t.repository.ConcluirTarefa(ctx, repository.ConcluirTarefaParams{
 		ID:                    id,
 		UsuarioID:             usuarioID,
 		SituacaoEmAndamentoID: fila.emAndamentoID,
 		SituacaoConclusaoID:   fila.conclusaoID,
+		Resumo:                textoOpcional(resumo),
 	})
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -429,7 +357,6 @@ func (t *ToolService) ConcluirTarefa(ctx context.Context, usuarioID, id int32, r
 		return nil, t.diagnosticarPosse(ctx, id, usuarioID)
 	}
 
-	t.registrarMudancaSituacao(ctx, tarefa.ID, usuarioID, fila.emAndamentoID, fila.conclusaoID, textoOpcional(resumo))
 	return resultado(tarefa.ID, tarefa.Numero, tarefa.Ano, tarefa.Titulo, tarefa.Prioridade, tarefa.Complexidade, "tarefa concluida"), nil
 }
 
@@ -440,11 +367,12 @@ func (t *ToolService) DevolverTarefa(ctx context.Context, usuarioID, id int32, m
 		return nil, err
 	}
 
-	tarefa, err := t.tarefaRepository.DevolverTarefa(ctx, repository.DevolverTarefaParams{
+	tarefa, err := t.repository.DevolverTarefa(ctx, repository.DevolverTarefaParams{
 		ID:                    id,
 		UsuarioID:             usuarioID,
 		SituacaoEmAndamentoID: fila.emAndamentoID,
 		SituacaoDisponivelID:  fila.disponivelID,
+		Motivo:                textoOpcional(motivo),
 	})
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -453,56 +381,12 @@ func (t *ToolService) DevolverTarefa(ctx context.Context, usuarioID, id int32, m
 		return nil, t.diagnosticarPosse(ctx, id, usuarioID)
 	}
 
-	t.registrarMudancaSituacao(ctx, tarefa.ID, usuarioID, fila.emAndamentoID, fila.disponivelID, textoOpcional(motivo))
 	return resultado(tarefa.ID, tarefa.Numero, tarefa.Ano, tarefa.Titulo, tarefa.Prioridade, tarefa.Complexidade, "tarefa devolvida para a fila"), nil
-}
-
-// registrarMudancaSituacao grava no histórico a mudança de situação, como a fila faz.
-// Falhas de histórico não desfazem a operação.
-func (t *ToolService) registrarMudancaSituacao(ctx context.Context, tarefaID, usuarioID, anteriorID, novaID int32, motivo *string) {
-	anterior, _ := t.situacaoRepository.GetTarefaSituacaoById(ctx, anteriorID)
-	nova, _ := t.situacaoRepository.GetTarefaSituacaoById(ctx, novaID)
-	_ = t.historicoService.RegistrarComMotivo(ctx, tarefaID, usuarioID, "situacao", &anterior.Descricao, &nova.Descricao, motivo)
-}
-
-// tipoPadrao devolve o primeiro tipo cadastrado (menor id): tipo_id é NOT NULL e o agente não escolhe tipo.
-func (t *ToolService) tipoPadrao(ctx context.Context) (int32, error) {
-	tipos, err := t.tipoRepository.ListTarefaTipos(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("erro ao buscar tipos de tarefa: %w", err)
-	}
-	if len(tipos) == 0 {
-		return 0, errors.New("nenhum tipo de tarefa cadastrado: cadastre ao menos um tipo antes de criar tarefas")
-	}
-	menor := tipos[0].ID
-	for _, tipo := range tipos[1:] {
-		if tipo.ID < menor {
-			menor = tipo.ID
-		}
-	}
-	return menor, nil
-}
-
-func (t *ToolService) proximoNumero(ctx context.Context, ano int32) (int32, error) {
-	maxNumeroRaw, err := t.tarefaRepository.GetMaxNumeroTarefaByAno(ctx, ano)
-	if err != nil {
-		return 0, fmt.Errorf("erro ao buscar proximo numero: %w", err)
-	}
-	var maxNumero int32
-	switch v := maxNumeroRaw.(type) {
-	case int32:
-		maxNumero = v
-	case int64:
-		maxNumero = int32(v)
-	case int:
-		maxNumero = int32(v)
-	}
-	return maxNumero + 1, nil
 }
 
 // diagnosticarAssumir explica por que um UPDATE de assumir não afetou nenhuma linha.
 func (t *ToolService) diagnosticarAssumir(ctx context.Context, id, usuarioID int32) error {
-	existente, err := t.tarefaRepository.GetTarefaById(ctx, id)
+	existente, err := t.repository.GetTarefaById(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return utils.ErrTarefaNaoEncontrada
@@ -520,7 +404,7 @@ func (t *ToolService) diagnosticarAssumir(ctx context.Context, id, usuarioID int
 
 // diagnosticarPosse explica por que um UPDATE de concluir/devolver não afetou nenhuma linha.
 func (t *ToolService) diagnosticarPosse(ctx context.Context, id, usuarioID int32) error {
-	existente, err := t.tarefaRepository.GetTarefaById(ctx, id)
+	existente, err := t.repository.GetTarefaById(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return utils.ErrTarefaNaoEncontrada
@@ -578,17 +462,9 @@ func descricaoParaGravar(texto string) pgtype.Text {
 	return pgtype.Text{String: html, Valid: html != ""}
 }
 
-// textoOpcional devolve nil para texto vazio (sem motivo no histórico).
-func textoOpcional(texto string) *string {
+func textoOpcional(texto string) pgtype.Text {
 	texto = strings.TrimSpace(texto)
-	if texto == "" {
-		return nil
-	}
-	return &texto
-}
-
-func textoPesquisa(projeto, situacao, titulo, descricaoHtml string) string {
-	return fmt.Sprintf("%v %v %v %v", projeto, situacao, titulo, utils.ClearHtml(descricaoHtml))
+	return pgtype.Text{String: texto, Valid: texto != ""}
 }
 
 func referencia(numero, ano int32) string {

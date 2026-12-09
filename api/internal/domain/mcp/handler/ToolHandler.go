@@ -7,7 +7,11 @@ import (
 	"net/http"
 	"strconv"
 	authservice "tasks/internal/domain/auth/service"
-	"tasks/internal/domain/mcp/service"
+	tarefaService "tasks/internal/domain/tarefas/service"
+	projetosService "tasks/internal/domain/projetos/service"
+	filaService "tasks/internal/domain/fila/service"
+
+
 	"tasks/internal/utils"
 
 	"github.com/gin-gonic/gin"
@@ -16,9 +20,11 @@ import (
 )
 
 type ToolHandler struct {
-	service     *service.ToolService
-	authService *authservice.AuthService
-	server      *mcp.Server
+	tarefaService   *tarefaService.TarefaService
+	projetosService *projetosService.ProjetoService
+	filaService     *filaService.FilaService
+	authService 	*authservice.AuthService
+	server      	*mcp.Server
 }
 
 type ToolHandlerConfig struct {
@@ -193,7 +199,7 @@ func (h *ToolHandler) novoServidor() *mcp.Server {
 		if err != nil {
 			return nil, service.ToolResultado{}, err
 		}
-		res, err := h.service.CriarTarefa(ctx, uid, service.CriarTarefaInput{
+		res, err := h.tarefaService.Criar(ctx, uid, h.tarefaService.CriarTarefaInput{
 			Titulo: in.Titulo, Descricao: in.Descricao, ProjetoID: in.ProjetoID,
 			Prioridade: in.Prioridade, Complexidade: in.Complexidade,
 		})
