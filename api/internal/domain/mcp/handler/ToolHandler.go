@@ -112,6 +112,8 @@ type atualizarTarefaEntrada struct {
 	ID           int32  `json:"id" jsonschema:"id da tarefa"`
 	Titulo       string `json:"titulo,omitempty" jsonschema:"novo titulo; omita para manter"`
 	Descricao    string `json:"descricao,omitempty" jsonschema:"nova descricao em texto puro (substitui a atual); omita para manter"`
+	Tipo   string `json:"descricao,omitempty" jsonschema:"nova descricao em texto puro (substitui a atual); omita para manter"`
+	
 	Prioridade   string `json:"prioridade,omitempty" jsonschema:"baixa, media ou alta; omita para manter"`
 	Complexidade string `json:"complexidade,omitempty" jsonschema:"baixa, media ou alta; omita para manter"`
 }
