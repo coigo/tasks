@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"fmt"
 	"tasks/internal/config"
 	authhandler "tasks/internal/domain/auth/handler"
 	authrepository "tasks/internal/domain/auth/repository"
@@ -10,8 +11,6 @@ import (
 	filarepository "tasks/internal/domain/fila/repository"
 	filaservice "tasks/internal/domain/fila/service"
 	mcphandler "tasks/internal/domain/mcp/handler"
-	mcprepository "tasks/internal/domain/mcp/repository"
-	mcpservice "tasks/internal/domain/mcp/service"
 	projetohandler "tasks/internal/domain/projetos/handler"
 	projetorepository "tasks/internal/domain/projetos/repository"
 	projetoservice "tasks/internal/domain/projetos/service"
@@ -37,12 +36,26 @@ type ContainerConfig struct {
 }
 
 func New(ctx context.Context, cfg *ContainerConfig) error {
-	authDB := authrepository.New(cfg.Pool)
-	usuariosDB := usuariorepository.New(cfg.Pool)
-	projetosDB := projetorepository.New(cfg.Pool)
-	tarefasDB := tarefarepository.New(cfg.Pool)
-	filaDB := filarepository.New(cfg.Pool)
-	mcpDB := mcprepository.New(cfg.Pool)
+	authDB, err := authrepository.New(cfg.Pool)
+	if err != nil {
+		return fmt.Errorf("consultas de auth: %w", err)
+	}
+	usuariosDB, err := usuariorepository.New(cfg.Pool)
+	if err != nil {
+		return fmt.Errorf("consultas de usuários: %w", err)
+	}
+	projetosDB, err := projetorepository.New(cfg.Pool)
+	if err != nil {
+		return fmt.Errorf("consultas de projetos: %w", err)
+	}
+	tarefasDB, err := tarefarepository.New(cfg.Pool)
+	if err != nil {
+		return fmt.Errorf("consultas de tarefas: %w", err)
+	}
+	filaDB, err := filarepository.New(cfg.Pool)
+	if err != nil {
+		return fmt.Errorf("consultas da fila: %w", err)
+	}
 
 	s3Storage, err := storage.NewS3Storage(ctx, storage.S3StorageConfig{
 		Endpoint:  cfg.Config.S3Endpoint,
@@ -166,9 +179,11 @@ func New(ctx context.Context, cfg *ContainerConfig) error {
 	}).RegistrarRotas(cfg.Router, authService)
 
 	mcphandler.NewToolHandler(mcphandler.ToolHandlerConfig{
-		Router:      cfg.RootRouter,
-		Service:     mcpservice.NewToolService(mcpDB, mcpDB, mcpDB, mcpDB, mcpDB, tarefaHistoricoService),
-		AuthService: authService,
+		Router:          cfg.RootRouter,
+		AuthService:     authService,
+		TarefaService:   tarefaService,
+		FilaService:     filaService,
+		ProjetosService: projetoService,
 	})
 
 	return nil

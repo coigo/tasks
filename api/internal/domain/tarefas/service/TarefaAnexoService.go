@@ -4,18 +4,19 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"tasks/internal/domain/tarefas/repository"
+
+	"tasks/internal/domain/tarefas/contratos"
 	"tasks/internal/storage"
 	"time"
 
 )
 
 type TarefaAnexoService struct {
-	anexoRepository repository.ITarefaAnexoRepository
+	anexoRepository contratos.TarefaAnexoRepositorio
 	storage         storage.ArquivoStorage
 }
 
-func NewTarefaAnexoService(repo repository.ITarefaAnexoRepository, st storage.ArquivoStorage) *TarefaAnexoService {
+func NewTarefaAnexoService(repo contratos.TarefaAnexoRepositorio, st storage.ArquivoStorage) *TarefaAnexoService {
 	return &TarefaAnexoService{
 		anexoRepository: repo,
 		storage:         st,
@@ -26,15 +27,15 @@ func (s *TarefaAnexoService) UploadTemp(ctx context.Context, nome string, conteu
 	return s.storage.UploadTemp(ctx, nome, conteudo)
 }
 
-func (s *TarefaAnexoService) ConfirmarAnexos(ctx context.Context, tarefaID int32, uuids []string) ([]repository.TarefasAnexo, error) {
-	var anexos []repository.TarefasAnexo
+func (s *TarefaAnexoService) ConfirmarAnexos(ctx context.Context, tarefaID int32, uuids []string) ([]contratos.Anexo, error) {
+	var anexos []contratos.Anexo
 	for _, uuid := range uuids {
 		local, err := s.storage.MoverTempParaTarefa(ctx, uuid, tarefaID)
 		if err != nil {
 			return nil, err
 		}
 
-		anexo, err := s.anexoRepository.CreateTarefaAnexo(ctx, repository.CreateTarefaAnexoParams{
+		anexo, err := s.anexoRepository.CreateTarefaAnexo(ctx, contratos.DadosCriarTarefaAnexo{
 			TarefaID: int(tarefaID),
 			Uuid:     uuid,
 			Nome:     uuid,
@@ -61,7 +62,7 @@ func (s *TarefaAnexoService) FinalizarAnexos(ctx context.Context, tarefaID int32
 			nome = nomes[i]
 		}
 
-		_, err = s.anexoRepository.CreateTarefaAnexo(ctx, repository.CreateTarefaAnexoParams{
+		_, err = s.anexoRepository.CreateTarefaAnexo(ctx, contratos.DadosCriarTarefaAnexo{
 			TarefaID: int(tarefaID),
 			Uuid:     uuid,
 			Nome:     nome,
@@ -75,11 +76,11 @@ func (s *TarefaAnexoService) FinalizarAnexos(ctx context.Context, tarefaID int32
 	return nil
 }
 
-func (s *TarefaAnexoService) ListarPorTarefa(ctx context.Context, tarefaID int32) ([]repository.TarefasAnexo, error) {
+func (s *TarefaAnexoService) ListarPorTarefa(ctx context.Context, tarefaID int32) ([]contratos.Anexo, error) {
 	return s.anexoRepository.ListTarefaAnexosByTarefa(ctx, int(tarefaID))
 }
 
-func (s *TarefaAnexoService) GerarURL(ctx context.Context, anexoID int32) (string, *repository.TarefasAnexo, error) {
+func (s *TarefaAnexoService) GerarURL(ctx context.Context, anexoID int32) (string, *contratos.Anexo, error) {
 	anexo, err := s.anexoRepository.GetTarefaAnexoById(ctx, anexoID)
 	if err != nil {
 		return "", nil, fmt.Errorf("anexo nao encontrado: %w", err)

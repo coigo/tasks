@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Task management system with Go backend (Gin + sqlc + PostgreSQL) and React frontend (Vite + Tailwind + React Router).
+Task management system with Go backend (Gin + pgx + PostgreSQL) and React frontend (Vite + Tailwind + React Router).
 
 ## Key Commands
 
@@ -12,7 +12,6 @@ cd api
 go run ./cmd/main           # Run API (migrations auto-apply on first run)
 go build ./...              # Build
 go test ./internal/architecture/  # Architecture fitness tests (run after ANY backend change)
-go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate  # Regenerate sqlc queries after .sql changes
 ```
 
 ### Frontend
@@ -32,20 +31,21 @@ docker compose up -d       # Start PostgreSQL (port 5433) and MinIO (port 9000)
 ## Architecture Notes
 
 ### Backend Structure (by domain, layers inside each domain)
-Code lives in `api/internal/domain/<dominio>/` with domains `auth`, `usuarios`, `projetos`, `tarefas` (situação, tipo, histórico, anexo, relatório), `fila` and `mcp`. Each domain has three Go packages:
+Code lives in `api/internal/domain/<dominio>/` with domains `auth`, `usuarios`, `projetos`, `tarefas` (situação, tipo, histórico, anexo, relatório), `fila` and `mcp`. Domains use these Go packages:
 - `handler/` — HTTP handlers (Gin), `*Handler.go`
 - `service/` — Business logic, `*Service.go`
-- `repository/` — `queries.sql`, the sqlc-generated code (`db.go`, `models.go`, `queries.sql.go`, `copyfrom.go`) and `ports.go` (hand-written interfaces the domain's services depend on, implemented by the generated `Queries`)
-- Dependency direction: `handler` -> `service` -> `repository`. Handlers never touch the repository.
+- `repository/` — `queries.sql` and `*Repository.go` implementations using pgx
+- `contratos/` — domain-owned inputs, results, repository interfaces, and errors. These packages are independent of the app's internal packages and database driver.
+- Handlers call services. Services depend on interfaces in `contratos/`, and the container injects their repository implementations.
 - A domain never uses another domain's repository. If it needs a lookup (e.g. `GetProjetoById`), it declares its own copy of the query in its `repository/queries.sql`. Types are intentionally duplicated per domain.
-- A domain may import another domain's `service` (e.g. `fila` uses `tarefas/service`, everything uses `auth/service`). Cross-domain imports use aliases like `authservice`. Avoid import cycles.
+- Handlers and services can use another domain's services and their contracts. Cross-domain imports use aliases like `authservice`. Avoid import cycles.
 - Shared: `models/` (GORM), `middleware/`, `utils/`, `llm/`, `storage/`, `config/`, `container/` (wiring)
-- `database/migrations/` — Goose migrations (single schema shared by all sqlc blocks)
+- `database/` — shared pgx query execution. Goose migrations live in `database/migrations/`.
 
 ### Architecture Fitness Tests (mandatory)
 `api/internal/architecture/architecture_test.go` enforces the structure above. It runs in milliseconds, needs no database, and only reads files and imports.
-- Run `cd api && go test ./internal/architecture/` after any change under `api/` (moving/creating files, imports, `queries.sql`, `sqlc.yaml`) and before reporting the task as done.
-- It checks: allowed folders in `internal/`; domain layout (only `handler/`, `service/`, `repository/`, no subfolders); file naming (`*Handler.go`, `*Service.go`, repository files); package name == layer; import direction (`handler -> service -> repository`, never another domain's repository/handler, no `container` imports from domains); no gin/net/http/middleware in service/repository; `sqlc.yaml` blocks match domains; generated sqlc files are in sync with `queries.sql`.
+- Run `cd api && go test ./internal/architecture/` after any change under `api/` and before reporting the task as done.
+- It checks: allowed folders in `internal/`; domain layout (`handler/`, `service/`, `repository/`, `contratos/`, no subfolders); file naming and package names; import direction and contract independence; HTTP imports stay in handlers; named queries match their repository calls.
 - If a test fails, fix the CODE to follow the structure. Do NOT edit, loosen or delete the rules to make it pass. If you think a rule is wrong or a new folder/file type is needed, stop and ask the user.
 
 ### Frontend Structure
@@ -55,10 +55,10 @@ Code lives in `api/internal/domain/<dominio>/` with domains `auth`, `usuarios`, 
 - `services/api.ts` — Axios API client
 - `constants/` — App constants (e.g., `coresSituacao.ts` for situation colors)
 
-### Generated Code
-- `api/internal/domain/<dominio>/repository/{db,models,queries.sql,copyfrom}.go` — sqlc generates these from the domain's `repository/queries.sql` (config in `api/sqlc.yaml`, one block per domain)
-- Do NOT edit generated files manually; edit the domain's `repository/queries.sql` and run `sqlc generate`
-- New domain with queries: add a block to `api/sqlc.yaml`
+### SQL Queries
+- Keep all queries for a domain in `repository/queries.sql` with a `-- consulta: Nome` header before each statement.
+- Repositories embed the SQL file and call the query by its declared name. Parameters can be positional (`$1`) or bound to domain input fields with pgx named arguments (`@NomeDoCampo`).
+- When changing a query that scans by position, keep the select list and the result contract fields in the same order.
 
 ## Critical Conventions
 
@@ -76,12 +76,6 @@ Code lives in `api/internal/domain/<dominio>/` with domains `auth`, `usuarios`, 
 - Settings interface is `AppSettings` — add new settings there to avoid duplication
 
 ## Common Issues
-
-### Build Failures After DB Changes
-If you modify a domain `queries.sql`, regenerate:
-```bash
-cd api && go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate
-```
 
 ### Frontend Type Errors
 - Pre-existing errors in `TarefaDetail.tsx` (camelCase vs snake_case form field mismatch) are known issues, not from recent changes
@@ -103,4 +97,4 @@ cd api && go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate
 
 ## Testing Features
 - Backend auto-creates admin user on first run
-- Only test suite: architecture fitness tests (`go test ./internal/architecture/`); no functional tests
+- Run `go test ./...` from `api/` to check architecture and backend behavior.

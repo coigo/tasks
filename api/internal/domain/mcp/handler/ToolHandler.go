@@ -3,14 +3,18 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
-	authservice "tasks/internal/domain/auth/service"
-	tarefaService "tasks/internal/domain/tarefas/service"
-	projetosService "tasks/internal/domain/projetos/service"
-	filaService "tasks/internal/domain/fila/service"
+	"strings"
+	"unicode/utf8"
 
+	authservice "tasks/internal/domain/auth/service"
+	filaservice "tasks/internal/domain/fila/service"
+	projetoservice "tasks/internal/domain/projetos/service"
+	tarefacontratos "tasks/internal/domain/tarefas/contratos"
+	tarefaservice "tasks/internal/domain/tarefas/service"
 
 	"tasks/internal/utils"
 
@@ -29,24 +33,27 @@ type ToolResultado struct {
 }
 
 type ToolHandler struct {
-	tarefaService   *tarefaService.TarefaService
-	projetosService *projetosService.ProjetoService
-	filaService     *filaService.FilaService
-	authService 	*authservice.AuthService
-	server      	*mcp.Server
+	tarefaService   *tarefaservice.TarefaService
+	projetosService *projetoservice.ProjetoService
+	filaService     *filaservice.FilaService
+	authService     *authservice.AuthService
+	server          *mcp.Server
 }
 
 type ToolHandlerConfig struct {
-	// Router deve ser a raiz do servidor: o MCP fica em /mcp, fora do grupo /api.
-	Router      gin.IRouter
-	Service     *service.ToolService
-	AuthService *authservice.AuthService
+	Router          gin.IRouter
+	AuthService     *authservice.AuthService
+	TarefaService   *tarefaservice.TarefaService
+	FilaService     *filaservice.FilaService
+	ProjetosService *projetoservice.ProjetoService
 }
 
 func NewToolHandler(cfg ToolHandlerConfig) *ToolHandler {
 	h := &ToolHandler{
-		service:     cfg.Service,
-		authService: cfg.AuthService,
+		authService:     cfg.AuthService,
+		tarefaService:   cfg.TarefaService,
+		projetosService: cfg.ProjetosService,
+		filaService:     cfg.FilaService,
 	}
 	h.server = h.novoServidor()
 
@@ -55,12 +62,10 @@ func NewToolHandler(cfg ToolHandlerConfig) *ToolHandler {
 	}, nil)
 	protegido := auth.RequireBearerToken(h.verificarToken, nil)(streamable)
 
-	// Any: o protocolo usa POST, GET e DELETE.
 	cfg.Router.Any("/mcp", gin.WrapH(protegido))
 	return h
 }
 
-// verificarToken aceita apenas o JWT de agente emitido por POST /api/auth/agente-token.
 func (h *ToolHandler) verificarToken(_ context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
 	claims, err := h.authService.ValidarTokenAgente(token)
 	if err != nil || claims.ExpiresAt == nil {
@@ -72,7 +77,6 @@ func (h *ToolHandler) verificarToken(_ context.Context, token string, _ *http.Re
 	}, nil
 }
 
-// usuarioID lê o usuário do token validado. Tools nunca recebem o usuário como argumento.
 func usuarioID(req *mcp.CallToolRequest) (int32, error) {
 	if req == nil || req.Extra == nil || req.Extra.TokenInfo == nil {
 		return 0, errors.New("requisicao sem autenticacao")
@@ -84,7 +88,6 @@ func usuarioID(req *mcp.CallToolRequest) (int32, error) {
 	return int32(id), nil
 }
 
-// erroTool devolve mensagens de negócio ao agente e esconde detalhes de erros internos.
 func erroTool(err error) error {
 	status, msg := utils.MapFilaError(err)
 	if status == http.StatusInternalServerError {
@@ -96,8 +99,13 @@ func erroTool(err error) error {
 
 type vazio struct{}
 
+type ToolProjeto struct {
+	ID   int32  `json:"id"`
+	Nome string `json:"nome"`
+}
+
 type listarProjetosSaida struct {
-	Projetos []service.ToolProjeto `json:"projetos"`
+	Projetos []ToolProjeto `json:"projetos"`
 }
 
 type listarTarefasEntrada struct {
@@ -107,8 +115,28 @@ type listarTarefasEntrada struct {
 	Limite    int32  `json:"limite,omitempty" jsonschema:"maximo de tarefas retornadas (padrao 20, maximo 50)"`
 }
 
+type ToolTarefaResumo struct {
+	ID           int32  `json:"id"`
+	Referencia   string `json:"referencia"`
+	Titulo       string `json:"titulo"`
+	Prioridade   string `json:"prioridade"`
+	Complexidade string `json:"complexidade,omitempty"`
+	ProjetoID    int    `json:"projetoId"`
+	ProjetoNome  string `json:"projetoNome"`
+	Situacao     string `json:"situacao"`
+	Responsavel  string `json:"responsavel"`
+}
+
+type ToolTarefa struct {
+	ToolTarefaResumo
+	Descricao       string `json:"descricao,omitempty"`
+	Prazo           string `json:"prazo,omitempty"`
+	ProjetoDetalhes string `json:"projetoDetalhes,omitempty"`
+	Encerrada       bool   `json:"encerrada"`
+}
+
 type listarTarefasSaida struct {
-	Tarefas []service.ToolTarefaResumo `json:"tarefas"`
+	Tarefas []ToolTarefaResumo `json:"tarefas"`
 }
 
 type tarefaIDEntrada struct {
@@ -127,8 +155,6 @@ type atualizarTarefaEntrada struct {
 	ID           int32  `json:"id" jsonschema:"id da tarefa"`
 	Titulo       string `json:"titulo,omitempty" jsonschema:"novo titulo; omita para manter"`
 	Descricao    string `json:"descricao,omitempty" jsonschema:"nova descricao em texto puro (substitui a atual); omita para manter"`
-	Tipo   string `json:"descricao,omitempty" jsonschema:"nova descricao em texto puro (substitui a atual); omita para manter"`
-	
 	Prioridade   string `json:"prioridade,omitempty" jsonschema:"baixa, media ou alta; omita para manter"`
 	Complexidade string `json:"complexidade,omitempty" jsonschema:"baixa, media ou alta; omita para manter"`
 }
@@ -143,145 +169,179 @@ type devolverTarefaEntrada struct {
 	Motivo string `json:"motivo,omitempty" jsonschema:"por que nao foi possivel concluir, registrado no historico da tarefa"`
 }
 
-func criarTarefa (ctx context.Context, req *mcp.CallToolRequest, in criarTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
-	uid, err := usuarioID(req)
+func (h *ToolHandler) listarProjetos(ctx context.Context, _ *mcp.CallToolRequest, _ vazio) (*mcp.CallToolResult, listarProjetosSaida, error) {
+	projetos, err := h.projetosService.Listar(ctx)
 	if err != nil {
-		return nil, ToolResultado{}, err
+		return nil, listarProjetosSaida{}, erroTool(err)
 	}
-
- 	data := tarefaService.CriarTarefaInput{
-		Titulo: in.Titulo, 
-		Descricao: in.Descricao, 
-		ProjetoID: in.ProjetoID,
-		Prioridade: &in.Prioridade, 
-		Complexidade: &in.Complexidade,
-		CriadoPorID: int(uid),
-		ResponsavelID: int(uid),
-		SituacaoID: nil,
-		TipoID: nil,
-		InicioPrevisto: nil,
-		Prazo: nil,
-		TarefaPaiID: nil,
+	saida := listarProjetosSaida{Projetos: make([]ToolProjeto, 0, len(projetos))}
+	for _, p := range projetos {
+		saida.Projetos = append(saida.Projetos, ToolProjeto{ID: p.ID, Nome: p.Nome})
 	}
-	
-	res, err := h.tarefaService.Criar(ctx, data)
-	if err != nil {
-		return nil, ToolResultado{}, erroTool(err)
-	}
-	return nil, *res, nil
+	return nil, saida, nil
 }
 
-func (h *ToolHandler) listarTarefas (ctx context.Context, req *mcp.CallToolRequest, in listarTarefasEntrada) (*mcp.CallToolResult, interface{}, error) {
+func (h *ToolHandler) listarTarefas(ctx context.Context, req *mcp.CallToolRequest, in listarTarefasEntrada) (*mcp.CallToolResult, listarTarefasSaida, error) {
 	uid, err := usuarioID(req)
 	if err != nil {
 		return nil, listarTarefasSaida{}, err
 	}
-	tarefas, err := h.tarefaService.Listar(ctx, uid, service.ListarTarefasInput{
-		ProjetoID: in.ProjetoID, Status: in.Status, Busca: in.Busca, Limite: in.Limite,
-	})
+	tarefas, err := h.filaService.ListarParaAgente(ctx, uid, in.ProjetoID, in.Status, in.Busca, in.Limite)
 	if err != nil {
 		return nil, listarTarefasSaida{}, erroTool(err)
 	}
-	return nil, listarTarefasSaida{Tarefas: tarefas}, nil
+	saida := listarTarefasSaida{Tarefas: make([]ToolTarefaResumo, 0, len(tarefas))}
+	for _, t := range tarefas {
+		saida.Tarefas = append(saida.Tarefas, ToolTarefaResumo{
+			ID: t.ID, Referencia: referencia(t.Numero, t.Ano), Titulo: t.Titulo,
+			Prioridade: t.Prioridade, Complexidade: texto(t.Complexidade),
+			ProjetoID: t.ProjetoID, ProjetoNome: t.ProjetoNome, Situacao: t.SituacaoDescricao,
+			Responsavel: responsavel(t.ResponsavelID, uid),
+		})
+	}
+	return nil, saida, nil
 }
 
-func (h *ToolHandler) buscarTarefa (ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, interface{}, error) {
-
-	tarefa, err := h.tarefaService.BuscarPorId(ctx, in.ID)
+func (h *ToolHandler) buscarTarefa(ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, ToolTarefa, error) {
+	uid, err := usuarioID(req)
+	if err != nil {
+		return nil, ToolTarefa{}, err
+	}
+	t, err := h.tarefaService.BuscarPorId(ctx, in.ID)
+	if err != nil {
+		if errors.Is(err, tarefacontratos.ErrNaoEncontrado) {
+			err = utils.ErrTarefaNaoEncontrada
+		}
+		return nil, ToolTarefa{}, erroTool(err)
+	}
+	projeto, err := h.projetosService.BuscarPorId(ctx, int32(t.ProjetoID))
 	if err != nil {
 		return nil, ToolTarefa{}, erroTool(err)
 	}
-	return nil, *tarefa, nil
+	saida := ToolTarefa{
+		ToolTarefaResumo: ToolTarefaResumo{
+			ID: t.ID, Referencia: referencia(t.Numero, t.Ano), Titulo: t.Titulo,
+			Prioridade: t.Prioridade, Complexidade: texto(t.Complexidade),
+			ProjetoID: t.ProjetoID, ProjetoNome: t.ProjetoNome, Situacao: t.SituacaoDescricao,
+			Responsavel: responsavel(t.ResponsavelID, uid),
+		},
+		Descricao:       utils.HtmlParaTexto(texto(t.Descricao)),
+		ProjetoDetalhes: truncar(texto(projeto.Detalhes), 8000),
+		Encerrada:       t.SituacaoEncerraTarefa != nil && *t.SituacaoEncerraTarefa,
+	}
+	if t.Prazo != nil {
+		saida.Prazo = t.Prazo.Format("2006-01-02")
+	}
+	return nil, saida, nil
 }
 
-func (h *ToolHandler) criarTarefa (ctx context.Context, req *mcp.CallToolRequest, in criarTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, ToolResultado{}, err
-		}
-
-	 	data := tarefaService.CriarTarefaInput{
-			Titulo: in.Titulo, 
-			Descricao: in.Descricao, 
-			ProjetoID: in.ProjetoID,
-			Prioridade: &in.Prioridade, 
-			Complexidade: &in.Complexidade,
-			CriadoPorID: int(uid),
-			ResponsavelID: int(uid),
-			SituacaoID: nil,
-			TipoID: nil,
-			InicioPrevisto: nil,
-			Prazo: nil,
-			TarefaPaiID: nil,
-		}
-		
-		res, err := h.tarefaService.Criar(ctx, data)
-		if err != nil {
-			return nil, ToolResultado{}, erroTool(err)
-		}
-		return nil, *res, nil
-	}
-
-func (h *ToolHandler) atualizarTarefa (ctx context.Context, req *mcp.CallToolRequest, in atualizarTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+func (h *ToolHandler) criarTarefa(ctx context.Context, req *mcp.CallToolRequest, in criarTarefaEntrada) (*mcp.CallToolResult, ToolResultado, error) {
 	uid, err := usuarioID(req)
 	if err != nil {
 		return nil, ToolResultado{}, err
 	}
-	res, err := h.service.AtualizarTarefa(ctx, uid, service.AtualizarTarefaInput{
-		ID: in.ID, Titulo: in.Titulo, Descricao: in.Descricao,
-		Prioridade: in.Prioridade, Complexidade: in.Complexidade,
-	})
+	titulo := strings.TrimSpace(in.Titulo)
+	if utf8.RuneCountInString(titulo) > 255 {
+		return nil, ToolResultado{}, erroTool(fmt.Errorf("%w: título deve ter no máximo 255 caracteres", utils.ErrParametroInvalido))
+	}
+	prioridade := strings.TrimSpace(in.Prioridade)
+	if prioridade == "" {
+		prioridade = "media"
+	}
+	complexidade := strings.TrimSpace(in.Complexidade)
+	res, err := h.filaService.CriarRapida(ctx, titulo, in.ProjetoID, filaservice.CriarRapidaOpcionais{
+		Descricao: utils.TextoParaHtml(in.Descricao), Prioridade: &prioridade, Complexidade: &complexidade,
+	}, uid)
 	if err != nil {
 		return nil, ToolResultado{}, erroTool(err)
 	}
-	return nil, *res, nil
+	return nil, resultado(res.ID, res.Numero, res.Ano, res.Titulo, res.Prioridade, res.Complexidade, "tarefa criada e disponivel na fila"), nil
 }
 
-func (h *ToolHandler) assumirTarefa (ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, interface{}, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, ToolResultado{}, err
-		}
-		res, err := h.service.AssumirTarefa(ctx, uid, in.ID)
-		if err != nil {
-			return nil, ToolResultado{}, erroTool(err)
-		}
-		return nil, *res, nil
-	}
-
-func (h *ToolHandler) concluirTarefa(ctx context.Context, req *mcp.CallToolRequest, in concluirTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+func (h *ToolHandler) atualizarTarefa(ctx context.Context, req *mcp.CallToolRequest, in atualizarTarefaEntrada) (*mcp.CallToolResult, ToolResultado, error) {
 	uid, err := usuarioID(req)
 	if err != nil {
 		return nil, ToolResultado{}, err
 	}
-	res, err := h.service.ConcluirTarefa(ctx, uid, in.ID, in.Resumo)
+	res, err := h.tarefaService.AtualizarComoAgente(ctx, in.ID, uid, in.Titulo, in.Descricao, in.Prioridade, in.Complexidade)
 	if err != nil {
 		return nil, ToolResultado{}, erroTool(err)
 	}
-	return nil, *res, nil
+	return nil, resultado(res.ID, res.Numero, res.Ano, res.Titulo, res.Prioridade, res.Complexidade, "tarefa atualizada"), nil
 }
 
-func (h *ToolHandler) devolverTarefa (ctx context.Context, req *mcp.CallToolRequest, in devolverTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+func (h *ToolHandler) assumirTarefa(ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, ToolResultado, error) {
 	uid, err := usuarioID(req)
 	if err != nil {
 		return nil, ToolResultado{}, err
 	}
-	res, err := h.filaService.Devolver(ctx, uid, in.ID, &in.Motivo)
+	res, err := h.filaService.Assumir(ctx, in.ID, uid)
 	if err != nil {
 		return nil, ToolResultado{}, erroTool(err)
 	}
-	return nil, *res, nil
+	return nil, resultado(res.ID, res.Numero, res.Ano, res.Titulo, res.Prioridade, res.Complexidade, "tarefa assumida e em andamento"), nil
 }
 
-func (h *ToolHandler) listarProjetos (ctx context.Context, req *mcp.CallToolRequest, _ vazio) (*mcp.CallToolResult, interface{}, error) {
-	projetos, err := h.service.ListarProjetos(ctx)
+func (h *ToolHandler) concluirTarefa(ctx context.Context, req *mcp.CallToolRequest, in concluirTarefaEntrada) (*mcp.CallToolResult, ToolResultado, error) {
+	uid, err := usuarioID(req)
 	if err != nil {
-		return nil, listarProjetosSaida{}, erroTool(err)
+		return nil, ToolResultado{}, err
 	}
-	return nil, listarProjetosSaida{Projetos: projetos}, nil
+	res, err := h.filaService.ConcluirComResumo(ctx, in.ID, uid, in.Resumo)
+	if err != nil {
+		return nil, ToolResultado{}, erroTool(err)
+	}
+	return nil, resultado(res.ID, res.Numero, res.Ano, res.Titulo, res.Prioridade, res.Complexidade, "tarefa concluida"), nil
 }
 
-	
+func (h *ToolHandler) devolverTarefa(ctx context.Context, req *mcp.CallToolRequest, in devolverTarefaEntrada) (*mcp.CallToolResult, ToolResultado, error) {
+	uid, err := usuarioID(req)
+	if err != nil {
+		return nil, ToolResultado{}, err
+	}
+	res, err := h.filaService.Devolver(ctx, in.ID, uid, &in.Motivo)
+	if err != nil {
+		return nil, ToolResultado{}, erroTool(err)
+	}
+	return nil, resultado(res.ID, res.Numero, res.Ano, res.Titulo, res.Prioridade, res.Complexidade, "tarefa devolvida para a fila"), nil
+}
+
+func referencia(numero, ano int) string {
+	return fmt.Sprintf("%d/%d", numero, ano)
+}
+
+func responsavel(id *int, usuarioID int32) string {
+	switch {
+	case id == nil:
+		return "ninguem"
+	case *id == int(usuarioID):
+		return "voce"
+	default:
+		return "outro"
+	}
+}
+
+func texto(valor *string) string {
+	if valor == nil {
+		return ""
+	}
+	return *valor
+}
+
+func truncar(texto string, maxRunas int) string {
+	if utf8.RuneCountInString(texto) <= maxRunas {
+		return texto
+	}
+	return string([]rune(texto)[:maxRunas]) + "\n[... truncado]"
+}
+
+func resultado(id int32, numero, ano int, titulo, prioridade string, complexidade *string, mensagem string) ToolResultado {
+	return ToolResultado{
+		ID: id, Referencia: referencia(numero, ano), Titulo: titulo,
+		Prioridade: prioridade, Complexidade: texto(complexidade), Mensagem: mensagem,
+	}
+}
+
 func (h *ToolHandler) novoServidor() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "tasks", Version: "v0.1.0"}, &mcp.ServerOptions{
 		Instructions: "Gerenciador de tarefas em fila. Fluxo: listar_tarefas (disponiveis) -> buscar_tarefa -> " +

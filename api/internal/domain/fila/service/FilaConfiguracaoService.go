@@ -4,24 +4,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"tasks/internal/domain/fila/repository"
 
-	"github.com/jackc/pgx/v5"
+	"tasks/internal/domain/fila/contratos"
+
 )
 
 // ErrFilaConfiguracaoInvalida indica que as situações informadas violam as regras da configuração da fila.
 var ErrFilaConfiguracaoInvalida = errors.New("configuracao da fila invalida")
 
 type FilaConfiguracaoService struct {
-	repository         repository.IFilaConfiguracaoRepository
-	situacaoRepository repository.ITarefaSituacaoRepository
+	repository         contratos.FilaConfiguracaoRepositorio
+	situacaoRepository contratos.TarefaSituacaoRepositorio
 }
 
-func NewFilaConfiguracaoService(repo repository.IFilaConfiguracaoRepository, situacaoRepo repository.ITarefaSituacaoRepository) *FilaConfiguracaoService {
+func NewFilaConfiguracaoService(repo contratos.FilaConfiguracaoRepositorio, situacaoRepo contratos.TarefaSituacaoRepositorio) *FilaConfiguracaoService {
 	return &FilaConfiguracaoService{repository: repo, situacaoRepository: situacaoRepo}
 }
 
-func (s *FilaConfiguracaoService) Buscar(ctx context.Context) (*repository.FilaConfiguracao, error) {
+func (s *FilaConfiguracaoService) Buscar(ctx context.Context) (*contratos.Configuracao, error) {
 	cfg, err := s.repository.GetFilaConfiguracao(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao buscar configuracao da fila: %w", err)
@@ -31,7 +31,7 @@ func (s *FilaConfiguracaoService) Buscar(ctx context.Context) (*repository.FilaC
 
 // Atualizar valida e persiste as situações da fila. Os três IDs são obrigatórios e distintos;
 // a situação de conclusão deve encerrar a tarefa e as demais não.
-func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, disponivelID, conclusaoID int32) (*repository.FilaConfiguracao, error) {
+func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, disponivelID, conclusaoID int32) (*contratos.Configuracao, error) {
 	if emAndamentoID == disponivelID || emAndamentoID == conclusaoID || disponivelID == conclusaoID {
 		return nil, fmt.Errorf("%w: as tres situacoes devem ser distintas", ErrFilaConfiguracaoInvalida)
 	}
@@ -48,7 +48,7 @@ func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, 
 	for _, r := range regras {
 		sit, err := s.situacaoRepository.GetTarefaSituacaoById(ctx, r.id)
 		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
+			if errors.Is(err, contratos.ErrNaoEncontrado) {
 				return nil, fmt.Errorf("%w: situacao de %s nao encontrada", ErrFilaConfiguracaoInvalida, r.nome)
 			}
 			return nil, fmt.Errorf("erro ao buscar situacao de %s: %w", r.nome, err)
@@ -62,7 +62,7 @@ func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, 
 	}
 
 	emAndamento, disponivel, conclusao := int(emAndamentoID), int(disponivelID), int(conclusaoID)
-	cfg, err := s.repository.UpdateFilaConfiguracao(ctx, repository.UpdateFilaConfiguracaoParams{
+	cfg, err := s.repository.UpdateFilaConfiguracao(ctx, contratos.DadosAtualizarFilaConfiguracao{
 		SituacaoEmAndamentoID: &emAndamento,
 		SituacaoDisponivelID:  &disponivel,
 		SituacaoConclusaoID:   &conclusao,

@@ -9,17 +9,18 @@ import (
 	"slices"
 	"strings"
 	authservice "tasks/internal/domain/auth/service"
-	"tasks/internal/domain/usuarios/repository"
+
+	"tasks/internal/domain/usuarios/contratos"
 	"tasks/internal/models"
 	"time"
 )
 
 type UsuarioService struct {
-	usuarioRepository repository.IUsuarioRepository
+	usuarioRepository contratos.UsuarioRepositorio
 	authService       *authservice.AuthService
 }	
 
-func NewUsuarioService(repo repository.IUsuarioRepository, authService *authservice.AuthService) *UsuarioService {
+func NewUsuarioService(repo contratos.UsuarioRepositorio, authService *authservice.AuthService) *UsuarioService {
 	return &UsuarioService{
 		usuarioRepository: repo,
 		authService:       authService,
@@ -46,7 +47,7 @@ func (s *UsuarioService) SeedAdmin(ctx context.Context) error {
 		return err
 	}
 
-	_, err = s.usuarioRepository.CreateUsuario(ctx, repository.CreateUsuarioParams{
+	_, err = s.usuarioRepository.CreateUsuario(ctx, contratos.DadosCriarUsuario{
 		Nome:  "Administrador",
 		Usuario: usuario,
 		Senha: senhaHash,
@@ -59,7 +60,7 @@ func (s *UsuarioService) SeedAdmin(ctx context.Context) error {
 	return nil
 }
 
-func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string) (*repository.CreateUsuarioRow, error) {
+func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string) (*contratos.UsuarioCriado, error) {
 	if nome == "" || usuario == "" || senha == "" {
 		return nil, errors.New("nome, usuario e senha sao obrigatorios")
 	}
@@ -69,7 +70,7 @@ func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string)
 		return nil, err
 	}
 
-	usuarioReg, err := s.usuarioRepository.CreateUsuario(ctx, repository.CreateUsuarioParams{
+	usuarioReg, err := s.usuarioRepository.CreateUsuario(ctx, contratos.DadosCriarUsuario{
 		Nome:  nome,
 		Usuario: usuario,
 		Senha: senhaHash,
@@ -81,7 +82,7 @@ func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string)
 	return &usuarioReg, nil
 }
 
-func (s *UsuarioService) BuscarPorId(ctx context.Context, id int32) (*repository.GetUsuarioByIdRow, error) {
+func (s *UsuarioService) BuscarPorId(ctx context.Context, id int32) (*contratos.UsuarioConsultado, error) {
 	usuario, err := s.usuarioRepository.GetUsuarioById(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("usuario nao encontrado: %w", err)
@@ -89,11 +90,11 @@ func (s *UsuarioService) BuscarPorId(ctx context.Context, id int32) (*repository
 	return &usuario, nil
 }
 
-func (s *UsuarioService) Listar(ctx context.Context) ([]repository.ListUsuariosRow, error) {
+func (s *UsuarioService) Listar(ctx context.Context) ([]contratos.UsuarioListado, error) {
 	return s.usuarioRepository.ListUsuarios(ctx)
 }
 
-func (s *UsuarioService) Atualizar(ctx context.Context, id int32, nome, usuario, senha string) (*repository.UpdateUsuarioRow, error) {
+func (s *UsuarioService) Atualizar(ctx context.Context, id int32, nome, usuario, senha string) (*contratos.UsuarioAtualizado, error) {
 	var senhaHash string
 	if senha != "" {
 		h, err := s.authService.HashSenha(senha)
@@ -103,7 +104,7 @@ func (s *UsuarioService) Atualizar(ctx context.Context, id int32, nome, usuario,
 		senhaHash = h
 	}
 
-	usuarioReg, err := s.usuarioRepository.UpdateUsuario(ctx, repository.UpdateUsuarioParams{
+	usuarioReg, err := s.usuarioRepository.UpdateUsuario(ctx, contratos.DadosAtualizarUsuario{
 		ID:    id,
 		Nome:  nome,
 		Usuario: usuario,
@@ -162,7 +163,7 @@ func (s *UsuarioService) LetNotificacao(ctx context.Context, arg models.LerNotif
 		return fmt.Errorf("erro ao formatar as notificacoes: %w", err)
 	}
 
-	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, repository.UpdateUsuarioNotificacoesParams{
+	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, contratos.DadosAtualizarUsuarioNotificacoes{
 		Notificacoes: notificacoesFormat,
 		ID:           arg.UsuarioId,
 	})
@@ -213,7 +214,7 @@ func (s *UsuarioService) NotificarUsuario(ctx context.Context, notificacao model
 		return fmt.Errorf("erro ao formatar as notificacoes: %w", err)
 	}
 
-	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, repository.UpdateUsuarioNotificacoesParams{
+	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, contratos.DadosAtualizarUsuarioNotificacoes{
 		Notificacoes: notificacoesFormat,
 		ID:           usuarioNotificado.ID,
 	})

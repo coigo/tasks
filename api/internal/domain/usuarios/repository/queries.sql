@@ -1,38 +1,38 @@
--- name: GetUsuarioByUsuario :one
+-- consulta: GetUsuarioByUsuario
 SELECT id, nome, usuario, senha, criado_em, atualizado_em FROM usuarios
 WHERE usuario = $1 limit 1;
 
--- name: GetUsuarioById :one
+-- consulta: GetUsuarioById
 SELECT id, nome, usuario, notificacoes, senha, criado_em, atualizado_em FROM usuarios
 WHERE id = $1 limit 1;
 
--- name: ListUsuarios :many
+-- consulta: ListUsuarios
 SELECT id, nome, usuario, criado_em, atualizado_em FROM usuarios
 ORDER BY nome;
 
--- name: CreateUsuario :one
+-- consulta: CreateUsuario
 INSERT INTO usuarios (nome, usuario, senha)
-VALUES ($1, $2, $3)
+VALUES (@Nome, @Usuario, @Senha)
 RETURNING id, nome, usuario, criado_em, atualizado_em;
 
--- name: UpdateUsuario :one
+-- consulta: UpdateUsuario
 UPDATE usuarios
-SET nome = sqlc.arg(nome),
-    usuario = sqlc.arg(usuario),
-    senha = COALESCE(NULLIF(sqlc.arg(senha), ''), senha),
+SET nome = @Nome,
+    usuario = @Usuario,
+    senha = COALESCE(NULLIF(@Senha, ''), senha),
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = sqlc.arg(id)
+WHERE id = @ID
 RETURNING id, nome, usuario, criado_em, atualizado_em;
 
--- name: DeleteUsuario :exec
+-- consulta: DeleteUsuario
 DELETE FROM usuarios WHERE id = $1;
 
--- name: UpdateUsuarioNotificacoes :exec
+-- consulta: UpdateUsuarioNotificacoes
 UPDATE usuarios
-SET notificacoes = sqlc.arg(notificacoes)
-WHERE id = sqlc.arg(id);
+SET notificacoes = @Notificacoes
+WHERE id = @ID;
 
--- name: ListNotificacoes :one
+-- consulta: ListNotificacoes
 SELECT notificacoes
 FROM usuarios
-WHERE id = sqlc.arg(id);
+WHERE id = $1;

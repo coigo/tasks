@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	authservice "tasks/internal/domain/auth/service"
+	"tasks/internal/domain/tarefas/contratos"
 	"tasks/internal/domain/tarefas/service"
 	usuarioservice "tasks/internal/domain/usuarios/service"
 	"tasks/internal/middleware"
@@ -89,7 +90,7 @@ func (h *TarefaHandler) Listar(ctx *gin.Context) {
 	busca := ctx.Query("busca")
 	incluirEncerradas := ctx.Query("incluir_encerradas") == "true"
 
-	tarefas, err := h.service.Listar(ctx.Request.Context(), service.ListarFiltroInput{
+	tarefas, err := h.service.Listar(ctx.Request.Context(), contratos.FiltroListagem{
 		ResponsavelID:     responsavelID,
 		SituacaoID:        situacaoID,
 		TipoID:            tipoID,
