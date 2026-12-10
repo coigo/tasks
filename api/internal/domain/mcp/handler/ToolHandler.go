@@ -19,6 +19,15 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+type ToolResultado struct {
+	ID           int32  `json:"id"`
+	Referencia   string `json:"referencia"`
+	Titulo       string `json:"titulo"`
+	Prioridade   string `json:"prioridade"`
+	Complexidade string `json:"complexidade,omitempty"`
+	Mensagem     string `json:"mensagem"`
+}
+
 type ToolHandler struct {
 	tarefaService   *tarefaService.TarefaService
 	projetosService *projetosService.ProjetoService
@@ -134,6 +143,145 @@ type devolverTarefaEntrada struct {
 	Motivo string `json:"motivo,omitempty" jsonschema:"por que nao foi possivel concluir, registrado no historico da tarefa"`
 }
 
+func criarTarefa (ctx context.Context, req *mcp.CallToolRequest, in criarTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+	uid, err := usuarioID(req)
+	if err != nil {
+		return nil, ToolResultado{}, err
+	}
+
+ 	data := tarefaService.CriarTarefaInput{
+		Titulo: in.Titulo, 
+		Descricao: in.Descricao, 
+		ProjetoID: in.ProjetoID,
+		Prioridade: &in.Prioridade, 
+		Complexidade: &in.Complexidade,
+		CriadoPorID: int(uid),
+		ResponsavelID: int(uid),
+		SituacaoID: nil,
+		TipoID: nil,
+		InicioPrevisto: nil,
+		Prazo: nil,
+		TarefaPaiID: nil,
+	}
+	
+	res, err := h.tarefaService.Criar(ctx, data)
+	if err != nil {
+		return nil, ToolResultado{}, erroTool(err)
+	}
+	return nil, *res, nil
+}
+
+func (h *ToolHandler) listarTarefas (ctx context.Context, req *mcp.CallToolRequest, in listarTarefasEntrada) (*mcp.CallToolResult, interface{}, error) {
+	uid, err := usuarioID(req)
+	if err != nil {
+		return nil, listarTarefasSaida{}, err
+	}
+	tarefas, err := h.tarefaService.Listar(ctx, uid, service.ListarTarefasInput{
+		ProjetoID: in.ProjetoID, Status: in.Status, Busca: in.Busca, Limite: in.Limite,
+	})
+	if err != nil {
+		return nil, listarTarefasSaida{}, erroTool(err)
+	}
+	return nil, listarTarefasSaida{Tarefas: tarefas}, nil
+}
+
+func (h *ToolHandler) buscarTarefa (ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, interface{}, error) {
+
+	tarefa, err := h.tarefaService.BuscarPorId(ctx, in.ID)
+	if err != nil {
+		return nil, ToolTarefa{}, erroTool(err)
+	}
+	return nil, *tarefa, nil
+}
+
+func (h *ToolHandler) criarTarefa (ctx context.Context, req *mcp.CallToolRequest, in criarTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+		uid, err := usuarioID(req)
+		if err != nil {
+			return nil, ToolResultado{}, err
+		}
+
+	 	data := tarefaService.CriarTarefaInput{
+			Titulo: in.Titulo, 
+			Descricao: in.Descricao, 
+			ProjetoID: in.ProjetoID,
+			Prioridade: &in.Prioridade, 
+			Complexidade: &in.Complexidade,
+			CriadoPorID: int(uid),
+			ResponsavelID: int(uid),
+			SituacaoID: nil,
+			TipoID: nil,
+			InicioPrevisto: nil,
+			Prazo: nil,
+			TarefaPaiID: nil,
+		}
+		
+		res, err := h.tarefaService.Criar(ctx, data)
+		if err != nil {
+			return nil, ToolResultado{}, erroTool(err)
+		}
+		return nil, *res, nil
+	}
+
+func (h *ToolHandler) atualizarTarefa (ctx context.Context, req *mcp.CallToolRequest, in atualizarTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+	uid, err := usuarioID(req)
+	if err != nil {
+		return nil, ToolResultado{}, err
+	}
+	res, err := h.service.AtualizarTarefa(ctx, uid, service.AtualizarTarefaInput{
+		ID: in.ID, Titulo: in.Titulo, Descricao: in.Descricao,
+		Prioridade: in.Prioridade, Complexidade: in.Complexidade,
+	})
+	if err != nil {
+		return nil, ToolResultado{}, erroTool(err)
+	}
+	return nil, *res, nil
+}
+
+func (h *ToolHandler) assumirTarefa (ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, interface{}, error) {
+		uid, err := usuarioID(req)
+		if err != nil {
+			return nil, ToolResultado{}, err
+		}
+		res, err := h.service.AssumirTarefa(ctx, uid, in.ID)
+		if err != nil {
+			return nil, ToolResultado{}, erroTool(err)
+		}
+		return nil, *res, nil
+	}
+
+func (h *ToolHandler) concluirTarefa(ctx context.Context, req *mcp.CallToolRequest, in concluirTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+	uid, err := usuarioID(req)
+	if err != nil {
+		return nil, ToolResultado{}, err
+	}
+	res, err := h.service.ConcluirTarefa(ctx, uid, in.ID, in.Resumo)
+	if err != nil {
+		return nil, ToolResultado{}, erroTool(err)
+	}
+	return nil, *res, nil
+}
+
+func (h *ToolHandler) devolverTarefa (ctx context.Context, req *mcp.CallToolRequest, in devolverTarefaEntrada) (*mcp.CallToolResult, interface{}, error) {
+	uid, err := usuarioID(req)
+	if err != nil {
+		return nil, ToolResultado{}, err
+	}
+	res, err := h.filaService.Devolver(ctx, uid, in.ID, &in.Motivo)
+	if err != nil {
+		return nil, ToolResultado{}, erroTool(err)
+	}
+	return nil, *res, nil
+}
+
+func (h *ToolHandler) listarProjetos (ctx context.Context, req *mcp.CallToolRequest, _ vazio) (*mcp.CallToolResult, interface{}, error) {
+	projetos, err := h.service.ListarProjetos(ctx)
+	if err != nil {
+		return nil, listarProjetosSaida{}, erroTool(err)
+	}
+	return nil, listarProjetosSaida{Projetos: projetos}, nil
+}
+
+	
 func (h *ToolHandler) novoServidor() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "tasks", Version: "v0.1.0"}, &mcp.ServerOptions{
 		Instructions: "Gerenciador de tarefas em fila. Fluxo: listar_tarefas (disponiveis) -> buscar_tarefa -> " +
@@ -148,143 +296,46 @@ func (h *ToolHandler) novoServidor() *mcp.Server {
 		Name:        "listar_projetos",
 		Description: "Lista os projetos (id e nome). Use o id para criar tarefas ou filtrar listagens.",
 		Annotations: somenteLeitura,
-	}, func(ctx context.Context, req *mcp.CallToolRequest, _ vazio) (*mcp.CallToolResult, listarProjetosSaida, error) {
-		projetos, err := h.service.ListarProjetos(ctx)
-		if err != nil {
-			return nil, listarProjetosSaida{}, erroTool(err)
-		}
-		return nil, listarProjetosSaida{Projetos: projetos}, nil
-	})
+	}, h.listarProjetos)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "listar_tarefas",
 		Description: "Lista tarefas de forma resumida (sem descricao), da mais prioritaria para a menos, e entre iguais a mais antiga primeiro. " +
 			"Por padrao mostra as disponiveis na fila. Use buscar_tarefa para ler uma tarefa completa.",
 		Annotations: somenteLeitura,
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in listarTarefasEntrada) (*mcp.CallToolResult, listarTarefasSaida, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, listarTarefasSaida{}, err
-		}
-		tarefas, err := h.service.ListarTarefas(ctx, uid, service.ListarTarefasInput{
-			ProjetoID: in.ProjetoID, Status: in.Status, Busca: in.Busca, Limite: in.Limite,
-		})
-		if err != nil {
-			return nil, listarTarefasSaida{}, erroTool(err)
-		}
-		return nil, listarTarefasSaida{Tarefas: tarefas}, nil
-	})
+	}, h.listarTarefas)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "buscar_tarefa",
 		Description: "Retorna a tarefa completa: descricao, prazo, situacao, responsavel e os detalhes do projeto (contexto para executar o trabalho).",
 		Annotations: somenteLeitura,
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, , error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, service.ToolTarefa{}, err
-		}
-		tarefa, err := h.service.BuscarTarefa(ctx, uid, in.ID)
-		if err != nil {
-			return nil, service.ToolTarefa{}, erroTool(err)
-		}
-		return nil, *tarefa, nil
-	})
+	}, h.buscarTarefa)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "criar_tarefa",
 		Description: "Cria uma tarefa disponivel na fila, sem responsavel. Para trabalhar nela, use assumir_tarefa em seguida.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in criarTarefaEntrada) (*mcp.CallToolResult, service.ToolResultado, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, service.ToolResultado{}, err
-		}
-
-	 	data := tarefaService.CriarTarefaInput{
-			Titulo: in.Titulo, 
-			Descricao: in.Descricao, 
-			ProjetoID: in.ProjetoID,
-			Prioridade: &in.Prioridade, 
-			Complexidade: &in.Complexidade,
-			CriadoPorID: uid,
-			ResponsavelID: uid,
-			SituacaoID: nil,
-			TipoID: nil,
-			InicioPrevisto: nil,
-			Prazo: nil,
-			TarefaPaiID: nil,
-		}
-		
-		res, err := h.tarefaService.Criar(ctx, data)
-		if err != nil {
-			return nil, service.ToolResultado{}, erroTool(err)
-		}
-		return nil, *res, nil
-	})
+	}, h.criarTarefa)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "atualizar_tarefa",
 		Description: "Altera titulo, descricao, prioridade ou complexidade. So funciona em tarefa disponivel ou atribuida a voce. " +
 			"Campos omitidos nao mudam. Para mudar a situacao use assumir, concluir ou devolver.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in atualizarTarefaEntrada) (*mcp.CallToolResult, service.ToolResultado, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, service.ToolResultado{}, err
-		}
-		res, err := h.service.AtualizarTarefa(ctx, uid, service.AtualizarTarefaInput{
-			ID: in.ID, Titulo: in.Titulo, Descricao: in.Descricao,
-			Prioridade: in.Prioridade, Complexidade: in.Complexidade,
-		})
-		if err != nil {
-			return nil, service.ToolResultado{}, erroTool(err)
-		}
-		return nil, *res, nil
-	})
+	}, h.atualizarTarefa)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "assumir_tarefa",
 		Description: "Atribui a tarefa disponivel a voce e a coloca em andamento. Falha se outra pessoa ja a assumiu.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in tarefaIDEntrada) (*mcp.CallToolResult, service.ToolResultado, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, service.ToolResultado{}, err
-		}
-		res, err := h.service.AssumirTarefa(ctx, uid, in.ID)
-		if err != nil {
-			return nil, service.ToolResultado{}, erroTool(err)
-		}
-		return nil, *res, nil
-	})
+	}, h.assumirTarefa)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "concluir_tarefa",
 		Description: "Conclui uma tarefa que voce assumiu. Informe um resumo do que foi feito: ele fica no historico da tarefa.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in concluirTarefaEntrada) (*mcp.CallToolResult, service.ToolResultado, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, service.ToolResultado{}, err
-		}
-		res, err := h.service.ConcluirTarefa(ctx, uid, in.ID, in.Resumo)
-		if err != nil {
-			return nil, service.ToolResultado{}, erroTool(err)
-		}
-		return nil, *res, nil
-	})
+	}, h.concluirTarefa)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "devolver_tarefa",
 		Description: "Devolve a tarefa que voce assumiu para a fila, quando nao for possivel conclui-la. Informe o motivo.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, in devolverTarefaEntrada) (*mcp.CallToolResult, service.ToolResultado, error) {
-		uid, err := usuarioID(req)
-		if err != nil {
-			return nil, service.ToolResultado{}, err
-		}
-		res, err := h.service.DevolverTarefa(ctx, uid, in.ID, in.Motivo)
-		if err != nil {
-			return nil, service.ToolResultado{}, erroTool(err)
-		}
-		return nil, *res, nil
-	})
+	}, h.devolverTarefa)
 
 	return server
 }
