@@ -7,7 +7,6 @@ import (
 	"tasks/internal/domain/fila/repository"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ErrFilaConfiguracaoInvalida indica que as situações informadas violam as regras da configuração da fila.
@@ -54,7 +53,7 @@ func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, 
 			}
 			return nil, fmt.Errorf("erro ao buscar situacao de %s: %w", r.nome, err)
 		}
-		if sit.EncerraTarefa.Bool != r.encerra {
+		if sit.EncerraTarefa == nil || *sit.EncerraTarefa != r.encerra {
 			if r.encerra {
 				return nil, fmt.Errorf("%w: a situacao de conclusao deve encerrar a tarefa", ErrFilaConfiguracaoInvalida)
 			}
@@ -62,10 +61,11 @@ func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, 
 		}
 	}
 
+	emAndamento, disponivel, conclusao := int(emAndamentoID), int(disponivelID), int(conclusaoID)
 	cfg, err := s.repository.UpdateFilaConfiguracao(ctx, repository.UpdateFilaConfiguracaoParams{
-		SituacaoEmAndamentoID: pgtype.Int4{Int32: emAndamentoID, Valid: true},
-		SituacaoDisponivelID:  pgtype.Int4{Int32: disponivelID, Valid: true},
-		SituacaoConclusaoID:   pgtype.Int4{Int32: conclusaoID, Valid: true},
+		SituacaoEmAndamentoID: &emAndamento,
+		SituacaoDisponivelID:  &disponivel,
+		SituacaoConclusaoID:   &conclusao,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao atualizar configuracao da fila: %w", err)

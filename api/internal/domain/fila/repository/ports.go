@@ -14,7 +14,7 @@ type ITarefaRepository interface {
 	ListHistoricoConclusoesHoje(ctx context.Context, arg ListHistoricoConclusoesHojeParams) ([]ListHistoricoConclusoesHojeRow, error)
 	CreateTarefaRapida(ctx context.Context, arg CreateTarefaRapidaParams) (CreateTarefaRapidaRow, error)
 	GetTarefaById(ctx context.Context, id int32) (GetTarefaByIdRow, error)
-	GetMaxNumeroTarefaByAno(ctx context.Context, ano int32) (interface{}, error)
+	GetMaxNumeroTarefaByAno(ctx context.Context, ano int) (interface{}, error)
 }
 
 type IFilaConfiguracaoRepository interface {

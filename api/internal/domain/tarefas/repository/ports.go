@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-
 )
 
 type ITarefaRepository interface {
@@ -12,7 +11,7 @@ type ITarefaRepository interface {
 	UpdateTarefa(ctx context.Context, arg UpdateTarefaParams) (UpdateTarefaRow, error)
 	UpdateSituacaoTarefa(ctx context.Context, arg UpdateSituacaoTarefaParams) error
 	DeleteTarefa(ctx context.Context, id int32) error
-	GetMaxNumeroTarefaByAno(ctx context.Context, ano int32) (interface{}, error)
+	GetMaxNumeroTarefaByAno(ctx context.Context, ano int) (interface{}, error)
 	CountTarefasBySituacao(ctx context.Context) ([]CountTarefasBySituacaoRow, error)
 	CountTarefasByTipo(ctx context.Context) ([]CountTarefasByTipoRow, error)
 	CountTarefasResponsavel(ctx context.Context) ([]CountTarefasResponsavelRow, error)
@@ -20,7 +19,7 @@ type ITarefaRepository interface {
 	CountProjetosCriadosNoPeriodo(ctx context.Context, arg CountProjetosCriadosNoPeriodoParams) (int64, error)
 	CountTarefasAbertasNoPeriodo(ctx context.Context, arg CountTarefasAbertasNoPeriodoParams) (int64, error)
 	CountTarefasEncerradasNoPeriodo(ctx context.Context, arg CountTarefasEncerradasNoPeriodoParams) (int64, error)
-	ListSubtarefasByTarefaPai(ctx context.Context, tarefaPaiID int32) ([]ListSubtarefasByTarefaPaiRow, error)
+	ListSubtarefasByTarefaPai(ctx context.Context, tarefaPaiID *int) ([]ListSubtarefasByTarefaPaiRow, error)
 }
 
 type ITarefaSituacaoRepository interface {
@@ -41,13 +40,13 @@ type ITarefaTipoRepository interface {
 
 type ITarefaHistoricoRepository interface {
 	CreateTarefaHistorico(ctx context.Context, arg CreateTarefaHistoricoParams) (TarefasHistorico, error)
-	ListTarefaHistoricoByTarefa(ctx context.Context, tarefaID int32) ([]ListTarefaHistoricoByTarefaRow, error)
+	ListTarefaHistoricoByTarefa(ctx context.Context, tarefaID int) ([]ListTarefaHistoricoByTarefaRow, error)
 }
 
 type ITarefaAnexoRepository interface {
 	CreateTarefaAnexo(ctx context.Context, arg CreateTarefaAnexoParams) (TarefasAnexo, error)
 	GetTarefaAnexoById(ctx context.Context, id int32) (TarefasAnexo, error)
-	ListTarefaAnexosByTarefa(ctx context.Context, tarefaID int32) ([]TarefasAnexo, error)
+	ListTarefaAnexosByTarefa(ctx context.Context, tarefaID int) ([]TarefasAnexo, error)
 	DeleteTarefaAnexo(ctx context.Context, id int32) error
 }
 

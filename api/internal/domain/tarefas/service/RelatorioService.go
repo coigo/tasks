@@ -7,7 +7,6 @@ import (
 	"tasks/internal/utils"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type RelatorioService struct {
@@ -24,8 +23,8 @@ func (s *RelatorioService) TarefasMovimentadasNoPeriodo(ctx context.Context, dat
 	}
 
 	params := repository.ListTarefasMovimentadasNoPeriodoParams{
-		DataInicio:    pgtype.Timestamp{Time: dataInicio, Valid: true},
-		DataFim:       pgtype.Timestamp{Time: dataFim, Valid: true},
+		DataInicio:    &dataInicio,
+		DataFim:       &dataFim,
 		ResponsavelID: responsavelID,
 	}
 

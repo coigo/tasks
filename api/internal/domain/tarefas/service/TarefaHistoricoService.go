@@ -3,17 +3,15 @@ package service
 import (
 	"context"
 	"tasks/internal/domain/tarefas/repository"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type HistoricoTarefa struct {
-	TarefaID 		int32
-	CriadoPorID 	int32
-	Campo 			string 
-	ValorAnterior 	*string
-	ValorNovo 		*string
-	Motivo 			*string
+	TarefaID      int32
+	CriadoPorID   int32
+	Campo         string
+	ValorAnterior *string
+	ValorNovo     *string
+	Motivo        *string
 }
 
 type TarefaHistoricoService struct {
@@ -27,34 +25,24 @@ func NewTarefaHistoricoService(historicoRepo repository.ITarefaHistoricoReposito
 }
 
 func (s *TarefaHistoricoService) ListarPorTarefa(ctx context.Context, tarefaID int32) ([]repository.ListTarefaHistoricoByTarefaRow, error) {
-	return s.historicoRepository.ListTarefaHistoricoByTarefa(ctx, tarefaID)
+	return s.historicoRepository.ListTarefaHistoricoByTarefa(ctx, int(tarefaID))
 }
 
+// Registrar registra o histórico sem motivo, ignorando in.Motivo.
 func (s *TarefaHistoricoService) Registrar(ctx context.Context, in HistoricoTarefa) error {
-	return s.RegistrarComMotivo(ctx, in.TarefaID, in.CriadoPorID, in.Campo, in.ValorAnterior, in.ValorNovo, nil)
+	in.Motivo = nil
+	return s.RegistrarComMotivo(ctx, in)
 }
 
 // RegistrarComMotivo registra o histórico com um motivo opcional (nil = sem motivo).
 func (s *TarefaHistoricoService) RegistrarComMotivo(ctx context.Context, in HistoricoTarefa) error {
-	var anterior, novo, motivoTexto pgtype.Text
-	if in.Motivo != nil {
-		motivoTexto = pgtype.Text{String: *in.Motivo, Valid: true}
-	}
-
-	if in.ValorAnterior != nil {
-		anterior = pgtype.Text{String: *in.ValorAnterior, Valid: true}
-	}
-	if in.ValorNovo != nil {
-		novo = pgtype.Text{String: *in.ValorNovo, Valid: true}
-	}
-
 	_, err := s.historicoRepository.CreateTarefaHistorico(ctx, repository.CreateTarefaHistoricoParams{
-		TarefaID:      in.TarefaID,
+		TarefaID:      int(in.TarefaID),
 		Campo:         in.Campo,
-		ValorAnterior: in.Anterior,
-		ValorNovo:     in.Novo,
-		CriadoPorID:   in.CriadoPorID,
-		Motivo:        in.MotivoTexto,
+		ValorAnterior: in.ValorAnterior,
+		ValorNovo:     in.ValorNovo,
+		CriadoPorID:   int(in.CriadoPorID),
+		Motivo:        in.Motivo,
 	})
 	return err
 }

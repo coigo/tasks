@@ -11,12 +11,12 @@ type IProjetoRepository interface {
 	UpdateProjeto(ctx context.Context, arg UpdateProjetoParams) (UpdateProjetoRow, error)
 	DeleteProjeto(ctx context.Context, id int32) error
 	UpdateProjetoDetalhes(ctx context.Context, arg UpdateProjetoDetalhesParams) error
-	DeleteProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int32) error
+	DeleteProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int) error
 	CreateProjetoDetalhesChunk(ctx context.Context, arg CreateProjetoDetalhesChunkParams) (ProjetosDetalhesChunk, error)
 	BulkCreateProjetoDetalhesChunks(ctx context.Context, arg []BulkCreateProjetoDetalhesChunksParams) (int64, error)
-	UpdateProjetoDetalhesChunksPesquisa(ctx context.Context, projetoID int32) error
+	UpdateProjetoDetalhesChunksPesquisa(ctx context.Context, projetoID int) error
 	SearchProjetoDetalhesChunks(ctx context.Context, arg SearchProjetoDetalhesChunksParams) ([]SearchProjetoDetalhesChunksRow, error)
-	ListProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int32) ([]ProjetosDetalhesChunk, error)
+	ListProjetoDetalhesChunksByProjeto(ctx context.Context, projetoID int) ([]ProjetosDetalhesChunk, error)
 	GetProjetoDetalhesChunkById(ctx context.Context, id int32) (ProjetosDetalhesChunk, error)
 }
 

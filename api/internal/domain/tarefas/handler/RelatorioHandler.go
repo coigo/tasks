@@ -96,7 +96,7 @@ func (h *RelatorioHandler) TarefasMovimentadasNoPeriodo(ctx *gin.Context) {
 	}
 	dataFim = dataFim.Add(24*time.Hour - time.Second)
 
-	tarefas, err := h.relatorioService.TarefasMovimentadasNoPeriodo(ctx.Request.Context(), dataInicio, dataFim, responsavelID)
+	tarefas, err := h.relatorioService.TarefasMovimentadasNoPeriodo(ctx.Request.Context(), dataInicio, dataFim, int32(responsavelID))
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
 		return

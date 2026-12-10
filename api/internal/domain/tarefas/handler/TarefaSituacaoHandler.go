@@ -7,9 +7,9 @@ import (
 	"tasks/internal/domain/tarefas/service"
 	"tasks/internal/middleware"
 	"tasks/internal/utils"
+	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type TarefaSituacaoHandler struct {
@@ -49,15 +49,15 @@ type AtualizarTarefaSituacaoRequest struct {
 }
 
 type TarefaSituacaoResponse struct {
-	ID            int32            `json:"id"`
-	Descricao     string           `json:"descricao"`
-	EncerraTarefa pgtype.Bool      `json:"encerra_tarefa"`
-	Cor           pgtype.Text      `json:"cor"`
-	CriadoEm      pgtype.Timestamp `json:"criado_em"`
-	AtualizadoEm  pgtype.Timestamp `json:"atualizado_em"`
+	ID            int32      `json:"id"`
+	Descricao     string     `json:"descricao"`
+	EncerraTarefa *bool      `json:"encerra_tarefa"`
+	Cor           *string    `json:"cor"`
+	CriadoEm      *time.Time `json:"criado_em"`
+	AtualizadoEm  *time.Time `json:"atualizado_em"`
 }
 
-func paraTarefaSituacaoResponse(id int32, descricao string, encerraTarefa pgtype.Bool, cor pgtype.Text, criadoEm, atualizadoEm pgtype.Timestamp) TarefaSituacaoResponse {
+func paraTarefaSituacaoResponse(id int32, descricao string, encerraTarefa *bool, cor *string, criadoEm, atualizadoEm *time.Time) TarefaSituacaoResponse {
 	return TarefaSituacaoResponse{
 		ID:            id,
 		Descricao:     descricao,

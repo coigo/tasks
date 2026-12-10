@@ -51,30 +51,30 @@ func NewTarefaHandler(cfg TarefaHandlerConfig) *TarefaHandler {
 type CriarTarefaRequest struct {
 	Titulo        string   `json:"titulo" binding:"required"`
 	Descricao     string   `json:"descricao"`
-	ProjetoID     int32    `json:"projetoId" binding:"required"`
-	ResponsavelID int32    `json:"responsavelId"`
+	ProjetoID     int      `json:"projetoId" binding:"required"`
+	ResponsavelID int      `json:"responsavelId"`
 	Prioridade        *string `json:"prioridade"`
 	Complexidade      *string `json:"complexidade"`
-	SituacaoID    int32    `json:"situacaoId" binding:"required"`
-	TipoID        int32    `json:"tipoId" binding:"required"`
+	SituacaoID    int      `json:"situacaoId" binding:"required"`
+	TipoID        int      `json:"tipoId" binding:"required"`
 	InicioPrevisto *string `json:"inicioPrevisto"`
 	Prazo         *string  `json:"prazo"`
-	TarefaPaiID   *int32   `json:"tarefaPaiId"`
+	TarefaPaiID   *int     `json:"tarefaPaiId"`
 	Anexos        []string `json:"anexos"`
 }
 
 type AtualizarTarefaRequest struct {
 	Titulo        string  `json:"titulo" binding:"required"`
 	Descricao     string  `json:"descricao"`
-	ProjetoID     int32   `json:"projetoId" binding:"required"`
-	ResponsavelID int32   `json:"responsavelId"`
+	ProjetoID     int     `json:"projetoId" binding:"required"`
+	ResponsavelID int     `json:"responsavelId"`
 	Prioridade        *string `json:"prioridade"`
 	Complexidade      *string `json:"complexidade"`
-	SituacaoID    int32   `json:"situacaoId" binding:"required"`
-	TipoID        int32   `json:"tipoId" binding:"required"`
+	SituacaoID    int     `json:"situacaoId" binding:"required"`
+	TipoID        int     `json:"tipoId" binding:"required"`
 	InicioPrevisto *string `json:"inicioPrevisto"`
 	Prazo         *string  `json:"prazo"`
-	TarefaPaiID   *int32   `json:"tarefaPaiId"`
+	TarefaPaiID   *int    `json:"tarefaPaiId"`
 }
 
 type MoverTarefaRequest struct {
@@ -89,7 +89,14 @@ func (h *TarefaHandler) Listar(ctx *gin.Context) {
 	busca := ctx.Query("busca")
 	incluirEncerradas := ctx.Query("incluir_encerradas") == "true"
 
-	tarefas, err := h.service.Listar(ctx.Request.Context(), responsavelID, situacaoID, tipoID, projetoID, busca, incluirEncerradas)
+	tarefas, err := h.service.Listar(ctx.Request.Context(), service.ListarFiltroInput{
+		ResponsavelID:     responsavelID,
+		SituacaoID:        situacaoID,
+		TipoID:            tipoID,
+		ProjetoID:         projetoID,
+		Busca:             busca,
+		IncluirEncerradas: incluirEncerradas,
+	})
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
 		return
@@ -135,7 +142,19 @@ func (h *TarefaHandler) Criar(ctx *gin.Context) {
 	}
 
 	criadoPorID := middleware.GetUsuarioID(ctx)
-	tarefa, err := h.service.Criar(ctx.Request.Context(), req.Titulo, req.Descricao, req.ProjetoID, criadoPorID, req.ResponsavelID, req.SituacaoID, req.TipoID, req.InicioPrevisto, req.Prazo, req.TarefaPaiID, service.AtributosFila{Prioridade: req.Prioridade, Complexidade: req.Complexidade})
+	tarefa, err := h.service.Criar(ctx.Request.Context(), service.CriarTarefaInput{
+		Titulo:         req.Titulo,
+		Descricao:      &req.Descricao,
+		ProjetoID:      req.ProjetoID,
+		CriadoPorID:    int(criadoPorID),
+		ResponsavelID:  req.ResponsavelID,
+		SituacaoID:     &req.SituacaoID,
+		TipoID:         &req.TipoID,
+		InicioPrevisto: req.InicioPrevisto,
+		Prazo:          req.Prazo,
+		TarefaPaiID:    req.TarefaPaiID,
+		AtributosFila:  service.AtributosFila{Prioridade: req.Prioridade, Complexidade: req.Complexidade},
+	})
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		return
@@ -148,12 +167,12 @@ func (h *TarefaHandler) Criar(ctx *gin.Context) {
 		}
 	}
 
-	if tarefa.ResponsavelID.Valid {
+	if tarefa.ResponsavelID != nil {
 		_ = h.usuarioService.NotificarUsuario(ctx, models.CriarUsuarioNotificacao{
 			ResponsavelId:       criadoPorID,
 			TarefaId:            tarefa.ID,
-			ProjetoId:           tarefa.ProjetoID,
-			UsuarioNotificadoId: tarefa.ResponsavelID.Int32,
+			ProjetoId:           int32(tarefa.ProjetoID),
+			UsuarioNotificadoId: int32(*tarefa.ResponsavelID),
 		})
 	}
 
@@ -173,7 +192,20 @@ func (h *TarefaHandler) Atualizar(ctx *gin.Context) {
 		return
 	}
 
-	tarefa, err := h.service.Atualizar(ctx.Request.Context(), int32(id), req.Titulo, req.Descricao, req.ProjetoID, req.ResponsavelID, req.SituacaoID, req.TipoID, req.InicioPrevisto, req.Prazo, req.TarefaPaiID, middleware.GetUsuarioID(ctx), service.AtributosFila{Prioridade: req.Prioridade, Complexidade: req.Complexidade})
+	tarefa, err := h.service.Atualizar(ctx.Request.Context(), service.AtualizarTarefaInput{
+		Id:             id,
+		Titulo:         req.Titulo,
+		Descricao:      req.Descricao,
+		ProjetoID:      req.ProjetoID,
+		ResponsavelID:  req.ResponsavelID,
+		SituacaoID:     req.SituacaoID,
+		TipoID:         req.TipoID,
+		InicioPrevisto: req.InicioPrevisto,
+		Prazo:          req.Prazo,
+		TarefaPaiID:    req.TarefaPaiID,
+		CriadoPorID:    int(middleware.GetUsuarioID(ctx)),
+		Atributos:      service.AtributosFila{Prioridade: req.Prioridade, Complexidade: req.Complexidade},
+	})
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		return
@@ -215,7 +247,7 @@ func (h *TarefaHandler) Mover(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"message": "tarefa movida"})
 }
 
-func parseQueryInt(ctx *gin.Context, key string) int32 {
+func parseQueryInt(ctx *gin.Context, key string) int {
 	value := ctx.Query(key)
 	if value == "" {
 		return 0
@@ -224,5 +256,5 @@ func parseQueryInt(ctx *gin.Context, key string) int32 {
 	if err != nil {
 		return 0
 	}
-	return int32(v)
+	return v
 }

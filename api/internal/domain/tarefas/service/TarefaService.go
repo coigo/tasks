@@ -65,6 +65,49 @@ func nivelValido(v string) bool {
 	return v == "baixa" || v == "media" || v == "alta"
 }
 
+// parseData converte "AAAA-MM-DD" em *time.Time. Retorna nil se vazio ou invalido.
+func parseData(valor *string) *time.Time {
+	if valor == nil {
+		return nil
+	}
+	t, err := time.Parse("2006-01-02", *valor)
+	if err != nil {
+		return nil
+	}
+	return &t
+}
+
+// ptrPositivo retorna nil para valores <= 0 (equivale a NULL no banco).
+func ptrPositivo(v int) *int {
+	if v <= 0 {
+		return nil
+	}
+	return &v
+}
+
+// ptrNaoZero retorna nil para zero (filtro nao informado).
+func ptrNaoZero(v int) *int {
+	if v == 0 {
+		return nil
+	}
+	return &v
+}
+
+// ptrNaoVazio retorna nil para strings vazias (equivale a NULL no banco).
+func ptrNaoVazio(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
+func valorOuVazio(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
+}
+
 func ValidarAtributosFila(a AtributosFila, aplicarPadrao bool) (string, string, error) {
 	var prioridade, complexidade string
 	prioridade = prioridadePadrao
@@ -112,6 +155,13 @@ func (s *TarefaService) Criar(ctx context.Context, in CriarTarefaInput) (*reposi
 		return nil, err
 	}
 
+	if in.SituacaoID == nil {
+		return nil, fmt.Errorf("situacao e obrigatoria")
+	}
+	if in.TipoID == nil {
+		return nil, fmt.Errorf("tipo e obrigatorio")
+	}
+
 	projeto, err := s.projetoRepository.GetProjetoById(ctx, int32(in.ProjetoID))
 	if (err != nil) {
 		return nil, fmt.Errorf("projeto nao encontrado")
@@ -134,64 +184,59 @@ func (s *TarefaService) Criar(ctx context.Context, in CriarTarefaInput) (*reposi
 		}
 	}
 
+	if in.TarefaPaiID != nil && *in.TarefaPaiID <= 0 {
+		in.TarefaPaiID = nil
+	}
+
 	if in.TarefaPaiID != nil {
 		if _, err := s.tarefaRepository.GetTarefaById(ctx, int32(*in.TarefaPaiID)); err != nil {
 			return nil, fmt.Errorf("tarefa pai nao encontrada")
 		}
 	}
 
-	ano := int32(time.Now().Year())
+	ano := time.Now().Year()
 	maxNumeroRaw, err := s.tarefaRepository.GetMaxNumeroTarefaByAno(ctx, ano)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao buscar proximo numero: %w", err)
 	}
 
-	numero := int(maxNumeroRaw) + 1
+	var maxNumero int
+	switch v := maxNumeroRaw.(type) {
+	case int32:
+		maxNumero = int(v)
+	case int64:
+		maxNumero = int(v)
+	case int:
+		maxNumero = v
+	}
+	numero := maxNumero + 1
 
 	descricaoText := in.Descricao
-
-	var inicioPrevistoDate time.Time
-	if in.InicioPrevisto != nil {
-		inicioDate, err := time.Parse("2006-01-02", *in.InicioPrevisto)
-		if err == nil {
-			inicioPrevistoDate = inicioDate
-		}
-	}
-
-	var prazoDate time.Time
-		if in.Prazo != nil {
-		prazoTime, err := time.Parse("2006-01-02", *in.Prazo)
-		if err == nil {
-			prazoDate = prazoTime
-		}
-	}
-
-	var tarefaPaiParam int
-	if in.TarefaPaiID != nil {
-		tarefaPaiParam = *in.TarefaPaiID
+	if descricaoText != nil && *descricaoText == "" {
+		descricaoText = nil
 	}
 
 	textoPesquisa := fmt.Sprintf("%v %v %v %v",
-		projeto.Nome, 
+		projeto.Nome,
 		situacao.Descricao,
- 		in.Titulo,
-		utils.ClearHtml(*in.Descricao),
-	) 
-	
+		in.Titulo,
+		utils.ClearHtml(valorOuVazio(in.Descricao)),
+	)
+
 	tarefa, err := s.tarefaRepository.CreateTarefa(ctx, repository.CreateTarefaParams{
 		Numero:         numero,
-		Ano:            int(ano),
+		Ano:            ano,
 		Titulo:         in.Titulo,
 		Descricao:      descricaoText,
 		ProjetoID:      in.ProjetoID,
 		CriadoPorID:    in.CriadoPorID,
-		ResponsavelID:  &in.ResponsavelID,
+		ResponsavelID:  ptrPositivo(in.ResponsavelID),
 		SituacaoID:     *in.SituacaoID,
 		TipoID:         *in.TipoID,
-		InicioPrevisto: &inicioPrevistoDate,
-		Prazo:          &prazoDate,
-		TarefaPaiID:    &tarefaPaiParam,
-		Pesquisa: 		 textoPesquisa,
+		InicioPrevisto: parseData(in.InicioPrevisto),
+		Prazo:          parseData(in.Prazo),
+		TarefaPaiID:    in.TarefaPaiID,
+		Pesquisa:       textoPesquisa,
 		Prioridade:     &prioridadeParam,
 		Complexidade:   &complexidadeParam,
 	})
@@ -211,18 +256,19 @@ func (s *TarefaService) BuscarPorId(ctx context.Context, id int32) (*repository.
 
 func (s *TarefaService) Listar(ctx context.Context, in ListarFiltroInput) ([]repository.ListTarefasRow, error) {
 	params := repository.ListTarefasParams{
-		ResponsavelID:     &in.ResponsavelID,
-		SituacaoID:        &in.SituacaoID,
-		TipoID:            &in.TipoID,
-		ProjetoID:         &in.ProjetoID,
-		Busca:             &in.Busca,
+		ResponsavelID:     ptrNaoZero(in.ResponsavelID),
+		SituacaoID:        ptrNaoZero(in.SituacaoID),
+		TipoID:            ptrNaoZero(in.TipoID),
+		ProjetoID:         ptrNaoZero(in.ProjetoID),
+		Busca:             ptrNaoVazio(in.Busca),
 		IncluirEncerradas: in.IncluirEncerradas,
 	}
 	return s.tarefaRepository.ListTarefas(ctx, params)
 }
 
 func (s *TarefaService) ListarSubtarefas(ctx context.Context, tarefaPaiID int32) ([]repository.ListSubtarefasByTarefaPaiRow, error) {
-	return s.tarefaRepository.ListSubtarefasByTarefaPai(ctx, tarefaPaiID)
+	pai := int(tarefaPaiID)
+	return s.tarefaRepository.ListSubtarefasByTarefaPai(ctx, &pai)
 }
 
 func (s *TarefaService) Atualizar(ctx context.Context, in AtualizarTarefaInput) (*repository.UpdateTarefaRow, error) {
@@ -251,52 +297,36 @@ func (s *TarefaService) Atualizar(ctx context.Context, in AtualizarTarefaInput) 
 		if *in.TarefaPaiID == in.Id {
 			return nil, fmt.Errorf("tarefa nao pode ser pai dela mesma")
 		}
-		if err := s.validarCiclo(ctx, in.Id, *in.TarefaPaiID); err != nil {
+		if err := s.validarCiclo(ctx, int32(in.Id), int32(*in.TarefaPaiID)); err != nil {
 			return nil, err
 		}
 	}
 
-	tarefaAtual, err := s.tarefaRepository.GetTarefaById(ctx, in.Id)
+	tarefaAtual, err := s.tarefaRepository.GetTarefaById(ctx, int32(in.Id))
 	if err != nil {
 		return nil, fmt.Errorf("tarefa nao encontrada: %w", err)
 	}
 
-	descricaoChanged := tarefaAtual.Descricao != &in.Descricao
-	situacaoChanged := int32(tarefaAtual.SituacaoID) != in.SituacaoID
-	responsavelChanged := int32(*tarefaAtual.ResponsavelID) != in.ResponsavelID
-
-	var inicioPrevistoDate time.Time
-	if in.InicioPrevisto != nil {
-		inicioDate, err := time.Parse("2006-01-02", *in.InicioPrevisto)
-		if err == nil {
-			inicioPrevistoDate = inicioDate
-		}
+	descricaoAnterior := valorOuVazio(tarefaAtual.Descricao)
+	descricaoChanged := descricaoAnterior != in.Descricao
+	situacaoChanged := tarefaAtual.SituacaoID != in.SituacaoID
+	var responsavelAtualID int
+	if tarefaAtual.ResponsavelID != nil {
+		responsavelAtualID = *tarefaAtual.ResponsavelID
 	}
-
-	var prazoDate time.Time
-	if in.Prazo != nil {
-		prazoTime, err := time.Parse("2006-01-02", *in.Prazo)
-		if err == nil {
-			prazoDate = prazoTime
-		}
-	}
-
-	var tarefaPaiParam int
-	if in.TarefaPaiID != nil {
-		tarefaPaiParam = *in.TarefaPaiID
-	}
+	responsavelChanged := responsavelAtualID != in.ResponsavelID
 
 	tarefa, err := s.tarefaRepository.UpdateTarefa(ctx, repository.UpdateTarefaParams{
-		ID:             in.Id,
+		ID:             int32(in.Id),
 		Titulo:         in.Titulo,
-		Descricao:      &in.descricao,
+		Descricao:      ptrNaoVazio(in.Descricao),
 		ProjetoID:      in.ProjetoID,
-		ResponsavelID:  &in.ResponsavelID,
+		ResponsavelID:  ptrPositivo(in.ResponsavelID),
 		SituacaoID:     in.SituacaoID,
 		TipoID:         in.TipoID,
-		InicioPrevisto: in.InicioPrevistoDate,
-		Prazo:          in.PrazoDate,
-		TarefaPaiID:    in.TarefaPaiParam,
+		InicioPrevisto: parseData(in.InicioPrevisto),
+		Prazo:          parseData(in.Prazo),
+		TarefaPaiID:    in.TarefaPaiID,
 		Prioridade:     &prioridadeParam,
 		Complexidade:   &complexidadeParam,
 	})
@@ -304,26 +334,36 @@ func (s *TarefaService) Atualizar(ctx context.Context, in AtualizarTarefaInput) 
 		return nil, fmt.Errorf("erro ao atualizar tarefa: %w", err)
 	}
 
+	registrar := func(campo string, anterior, novo *string) {
+		s.historicoService.Registrar(ctx, HistoricoTarefa{
+			TarefaID:      int32(in.Id),
+			CriadoPorID:   int32(in.CriadoPorID),
+			Campo:         campo,
+			ValorAnterior: anterior,
+			ValorNovo:     novo,
+		})
+	}
+
 	if descricaoChanged {
-		s.historicoService.Registrar(ctx, int32(in.Id), int32(in.CriadoPorID), "descricao", tarefaAtual.Descricao, &in.Descricao)
+		registrar("descricao", &descricaoAnterior, &in.Descricao)
 	}
 	if situacaoChanged {
-		situacaoAnterior, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, tarefaAtual.SituacaoID)
-		situacaoNova, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, situacaoID)
-		s.historicoService.Registrar(ctx, in.Id, criadoPorID, "situacao", &situacaoAnterior.Descricao, &situacaoNova.Descricao)
+		situacaoAnterior, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, int32(tarefaAtual.SituacaoID))
+		situacaoNova, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, int32(in.SituacaoID))
+		registrar("situacao", &situacaoAnterior.Descricao, &situacaoNova.Descricao)
 	}
 	if responsavelChanged {
 		var nomeAnterior *string
-		if tarefaAtual.ResponsavelID {
-			responsavelAnterior, _ := s.usuarioRepository.GetUsuarioById(ctx, tarefaAtual.ResponsavelID)
+		if tarefaAtual.ResponsavelID != nil {
+			responsavelAnterior, _ := s.usuarioRepository.GetUsuarioById(ctx, int32(*tarefaAtual.ResponsavelID))
 			nomeAnterior = &responsavelAnterior.Nome
 		}
 		var nomeNovo *string
-		if responsavelID > 0 {
-			responsavelNovo, _ := s.usuarioRepository.GetUsuarioById(ctx, responsavelID)
+		if in.ResponsavelID > 0 {
+			responsavelNovo, _ := s.usuarioRepository.GetUsuarioById(ctx, int32(in.ResponsavelID))
 			nomeNovo = &responsavelNovo.Nome
 		}
-		s.historicoService.Registrar(ctx, id, criadoPorID, "responsavel", nomeAnterior, nomeNovo)
+		registrar("responsavel", nomeAnterior, nomeNovo)
 	}
 
 	return &tarefa, nil
@@ -339,20 +379,26 @@ func (s *TarefaService) Mover(ctx context.Context, tarefaID, novaSituacaoID, cri
 		return fmt.Errorf("tarefa nao encontrada: %w", err)
 	}
 
-	if tarefaAtual.SituacaoID == novaSituacaoID {
+	if tarefaAtual.SituacaoID == int(novaSituacaoID) {
 		return nil
 	}
 
 	if err := s.tarefaRepository.UpdateSituacaoTarefa(ctx, repository.UpdateSituacaoTarefaParams{
 		ID:         tarefaID,
-		SituacaoID: novaSituacaoID,
+		SituacaoID: int(novaSituacaoID),
 	}); err != nil {
 		return fmt.Errorf("erro ao mover tarefa: %w", err)
 	}
 
-	situacaoAnterior, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, tarefaAtual.SituacaoID)
+	situacaoAnterior, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, int32(tarefaAtual.SituacaoID))
 	situacaoNova, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, novaSituacaoID)
-	s.historicoService.Registrar(ctx, tarefaID, criadoPorID, "situacao", &situacaoAnterior.Descricao, &situacaoNova.Descricao)
+	s.historicoService.Registrar(ctx, HistoricoTarefa{
+		TarefaID:      tarefaID,
+		CriadoPorID:   criadoPorID,
+		Campo:         "situacao",
+		ValorAnterior: &situacaoAnterior.Descricao,
+		ValorNovo:     &situacaoNova.Descricao,
+	})
 
 	return nil
 }
@@ -375,7 +421,7 @@ func (s *TarefaService) validarCiclo(ctx context.Context, tarefaID, novoPaiID in
 		if pai.TarefaPaiID == nil {
 			return nil
 		}
-		atual = pai.TarefaPaiID
+		atual = int32(*pai.TarefaPaiID)
 	}
 	return nil
 }

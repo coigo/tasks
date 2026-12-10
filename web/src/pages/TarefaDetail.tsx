@@ -81,8 +81,8 @@ export function TarefaDetail() {
       responsavelId: data.responsavelId != null ? String(data.responsavelId) : '',
       situacaoId: String(data.situacaoId),
       tipoId: String(data.tipoId),
-      inicioPrevisto: data.inicioPrevisto || '',
-      prazo: data.prazo || '',
+      inicioPrevisto: data.inicioPrevisto?.slice(0, 10) || '',
+      prazo: data.prazo?.slice(0, 10) || '',
     });
   };
 

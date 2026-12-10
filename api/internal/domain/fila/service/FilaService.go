@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Critérios de ordenação aceitos pela fila.
@@ -75,14 +74,31 @@ func (s *FilaService) carregarConfiguracao(ctx context.Context) (*ConfiguracaoFi
 	if err != nil {
 		return nil, fmt.Errorf("erro ao buscar configuracao da fila: %w", err)
 	}
-	if !cfg.SituacaoEmAndamentoID.Valid || !cfg.SituacaoDisponivelID.Valid || !cfg.SituacaoConclusaoID.Valid {
+	if cfg.SituacaoEmAndamentoID == nil || cfg.SituacaoDisponivelID == nil || cfg.SituacaoConclusaoID == nil {
 		return nil, utils.ErrConfiguracaoFilaIncompleta
 	}
 	return &ConfiguracaoFila{
-		EmAndamentoID: cfg.SituacaoEmAndamentoID.Int32,
-		DisponivelID:  cfg.SituacaoDisponivelID.Int32,
-		ConclusaoID:   cfg.SituacaoConclusaoID.Int32,
+		EmAndamentoID: int32(*cfg.SituacaoEmAndamentoID),
+		DisponivelID:  int32(*cfg.SituacaoDisponivelID),
+		ConclusaoID:   int32(*cfg.SituacaoConclusaoID),
 	}, nil
+}
+
+// ptrProjeto retorna nil quando projetoID <= 0 (sem filtro de projeto).
+func ptrProjeto(projetoID int32) *int {
+	if projetoID <= 0 {
+		return nil
+	}
+	p := int(projetoID)
+	return &p
+}
+
+// ptrNaoVazio retorna nil para string vazia (NULL no banco).
+func ptrNaoVazio(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 // normalizarOrdenacao aplica o padrão "prioridade" e rejeita critérios desconhecidos.
@@ -111,10 +127,10 @@ func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor st
 	}
 
 	tarefas, err := s.tarefaRepository.ListFilaTarefas(ctx, repository.ListFilaTarefasParams{
-		SituacaoDisponivelID: cfg.DisponivelID,
-		ProjetoID:            pgtype.Int4{Int32: projetoID, Valid: projetoID > 0},
+		SituacaoDisponivelID: int(cfg.DisponivelID),
+		ProjetoID:            ptrProjeto(projetoID),
 		OrdenarPor:           ordenarPor,
-		UsuarioID:            usuarioID,
+		UsuarioID:            int(usuarioID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao listar fila: %w", err)
@@ -136,9 +152,9 @@ func (s *FilaService) ListarDeOutros(ctx context.Context, projetoID int32, orden
 	}
 
 	tarefas, err := s.tarefaRepository.ListFilaTarefasDeOutros(ctx, repository.ListFilaTarefasDeOutrosParams{
-		UsuarioID:             usuarioID,
-		SituacaoEmAndamentoID: cfg.EmAndamentoID,
-		ProjetoID:             pgtype.Int4{Int32: projetoID, Valid: projetoID > 0},
+		UsuarioID:             int(usuarioID),
+		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
+		ProjetoID:             ptrProjeto(projetoID),
 		OrdenarPor:            ordenarPor,
 	})
 	if err != nil {
@@ -154,8 +170,8 @@ func (s *FilaService) TarefasAtuais(ctx context.Context, usuarioID int32) ([]rep
 		return nil, err
 	}
 	tarefas, err := s.tarefaRepository.ListTarefasAtuaisDoUsuario(ctx, repository.ListTarefasAtuaisDoUsuarioParams{
-		UsuarioID:             usuarioID,
-		SituacaoEmAndamentoID: cfg.EmAndamentoID,
+		UsuarioID:             int(usuarioID),
+		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao buscar tarefas atuais: %w", err)
@@ -173,8 +189,8 @@ func (s *FilaService) HistoricoHoje(ctx context.Context, usuarioID int32) ([]rep
 		return nil, err
 	}
 	itens, err := s.tarefaRepository.ListHistoricoConclusoesHoje(ctx, repository.ListHistoricoConclusoesHojeParams{
-		UsuarioID:           usuarioID,
-		SituacaoConclusaoID: cfg.ConclusaoID,
+		UsuarioID:           int(usuarioID),
+		SituacaoConclusaoID: int(cfg.ConclusaoID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("erro ao listar historico de conclusoes: %w", err)
@@ -233,19 +249,19 @@ func (s *FilaService) CriarRapida(ctx context.Context, titulo string, projetoID 
 	}
 	tipoID := tipos[0].ID
 
-	ano := int32(time.Now().Year())
+	ano := time.Now().Year()
 	maxNumeroRaw, err := s.tarefaRepository.GetMaxNumeroTarefaByAno(ctx, ano)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao buscar proximo numero: %w", err)
 	}
-	var maxNumero int32
+	var maxNumero int
 	switch v := maxNumeroRaw.(type) {
 	case int32:
-		maxNumero = v
+		maxNumero = int(v)
 	case int64:
-		maxNumero = int32(v)
+		maxNumero = int(v)
 	case int:
-		maxNumero = int32(v)
+		maxNumero = v
 	}
 
 	descricao := opcionais.Descricao
@@ -260,13 +276,13 @@ func (s *FilaService) CriarRapida(ctx context.Context, titulo string, projetoID 
 		Numero:               maxNumero + 1,
 		Ano:                  ano,
 		Titulo:               titulo,
-		Descricao:            pgtype.Text{String: descricao, Valid: descricao != ""},
-		ProjetoID:            projetoID,
-		CriadoPorID:          criadoPorID,
-		SituacaoDisponivelID: cfg.DisponivelID,
-		TipoID:               tipoID,
-		Prioridade:           prioridade,
-		Complexidade:         complexidade,
+		Descricao:            ptrNaoVazio(descricao),
+		ProjetoID:            int(projetoID),
+		CriadoPorID:          int(criadoPorID),
+		SituacaoDisponivelID: int(cfg.DisponivelID),
+		TipoID:               int(tipoID),
+		Prioridade:           &prioridade,
+		Complexidade:         &complexidade,
 		Pesquisa:             textoPesquisa,
 	})
 	if err != nil {
@@ -282,7 +298,14 @@ func (s *FilaService) CriarRapida(ctx context.Context, titulo string, projetoID 
 func (s *FilaService) registrarMudancaSituacao(ctx context.Context, tarefaID, usuarioID, anteriorID, novaID int32, motivo *string) {
 	anterior, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, anteriorID)
 	nova, _ := s.situacaoRepository.GetTarefaSituacaoById(ctx, novaID)
-	_ = s.historicoService.RegistrarComMotivo(ctx, tarefaID, usuarioID, "situacao", &anterior.Descricao, &nova.Descricao, motivo)
+	_ = s.historicoService.RegistrarComMotivo(ctx, tarefaservice.HistoricoTarefa{
+		TarefaID:      tarefaID,
+		CriadoPorID:   usuarioID,
+		Campo:         "situacao",
+		ValorAnterior: &anterior.Descricao,
+		ValorNovo:     &nova.Descricao,
+		Motivo:        motivo,
+	})
 }
 
 // Assumir atribui atomicamente uma tarefa disponível ao usuário. O usuário pode ter várias tarefas em andamento.
@@ -293,10 +316,10 @@ func (s *FilaService) Assumir(ctx context.Context, tarefaID, usuarioID int32) (*
 	}
 
 	tarefa, err := s.tarefaRepository.AssumirTarefa(ctx, repository.AssumirTarefaParams{
-		UsuarioID:             usuarioID,
-		SituacaoEmAndamentoID: cfg.EmAndamentoID,
+		UsuarioID:             int(usuarioID),
+		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 		ID:                    tarefaID,
-		SituacaoDisponivelID:  cfg.DisponivelID,
+		SituacaoDisponivelID:  int(cfg.DisponivelID),
 	})
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -310,7 +333,7 @@ func (s *FilaService) Assumir(ctx context.Context, tarefaID, usuarioID int32) (*
 			}
 			return nil, fmt.Errorf("erro ao diagnosticar tarefa: %w", errLeitura)
 		}
-		if existente.ResponsavelID.Valid {
+		if existente.ResponsavelID != nil {
 			return nil, utils.ErrTarefaJaAssumida
 		}
 		return nil, utils.ErrSituacaoInesperada
@@ -329,14 +352,14 @@ func (s *FilaService) diagnosticarPosse(ctx context.Context, tarefaID, usuarioID
 		}
 		return fmt.Errorf("erro ao diagnosticar tarefa: %w", err)
 	}
-	if !existente.ResponsavelID.Valid {
+	if existente.ResponsavelID == nil {
 		return utils.ErrSituacaoInesperada
 	}
-	if existente.ResponsavelID.Int32 != usuarioID {
+	if *existente.ResponsavelID != int(usuarioID) {
 		return utils.ErrTarefaNaoPertenceAoUsuario
 	}
-	situacao, err := s.situacaoRepository.GetTarefaSituacaoById(ctx, existente.SituacaoID)
-	if err == nil && situacao.EncerraTarefa.Valid && situacao.EncerraTarefa.Bool {
+	situacao, err := s.situacaoRepository.GetTarefaSituacaoById(ctx, int32(existente.SituacaoID))
+	if err == nil && situacao.EncerraTarefa != nil && *situacao.EncerraTarefa {
 		return utils.ErrTarefaJaEncerrada
 	}
 	return utils.ErrSituacaoInesperada
@@ -350,10 +373,10 @@ func (s *FilaService) Devolver(ctx context.Context, tarefaID, usuarioID int32, m
 	}
 
 	tarefa, err := s.tarefaRepository.DevolverTarefa(ctx, repository.DevolverTarefaParams{
-		SituacaoDisponivelID:  cfg.DisponivelID,
+		SituacaoDisponivelID:  int(cfg.DisponivelID),
 		ID:                    tarefaID,
-		UsuarioID:             usuarioID,
-		SituacaoEmAndamentoID: cfg.EmAndamentoID,
+		UsuarioID:             int(usuarioID),
+		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 	})
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -380,10 +403,10 @@ func (s *FilaService) Concluir(ctx context.Context, tarefaID, usuarioID int32) (
 	}
 
 	tarefa, err := s.tarefaRepository.ConcluirTarefa(ctx, repository.ConcluirTarefaParams{
-		SituacaoConclusaoID:   cfg.ConclusaoID,
+		SituacaoConclusaoID:   int(cfg.ConclusaoID),
 		ID:                    tarefaID,
-		UsuarioID:             usuarioID,
-		SituacaoEmAndamentoID: cfg.EmAndamentoID,
+		UsuarioID:             int(usuarioID),
+		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 	})
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {

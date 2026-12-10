@@ -8,7 +8,6 @@ import (
 	"tasks/internal/storage"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type TarefaAnexoService struct {
@@ -36,11 +35,11 @@ func (s *TarefaAnexoService) ConfirmarAnexos(ctx context.Context, tarefaID int32
 		}
 
 		anexo, err := s.anexoRepository.CreateTarefaAnexo(ctx, repository.CreateTarefaAnexoParams{
-			TarefaID: tarefaID,
+			TarefaID: int(tarefaID),
 			Uuid:     uuid,
 			Nome:     uuid,
 			Local:    local,
-			Tamanho:  pgtype.Int8{Int64: 0, Valid: false},
+			Tamanho:  nil,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("erro ao salvar anexo no banco: %w", err)
@@ -63,11 +62,11 @@ func (s *TarefaAnexoService) FinalizarAnexos(ctx context.Context, tarefaID int32
 		}
 
 		_, err = s.anexoRepository.CreateTarefaAnexo(ctx, repository.CreateTarefaAnexoParams{
-			TarefaID: tarefaID,
+			TarefaID: int(tarefaID),
 			Uuid:     uuid,
 			Nome:     nome,
 			Local:    local,
-			Tamanho:  pgtype.Int8{Int64: 0, Valid: false},
+			Tamanho:  nil,
 		})
 		if err != nil {
 			return fmt.Errorf("erro ao salvar anexo no banco: %w", err)
@@ -77,7 +76,7 @@ func (s *TarefaAnexoService) FinalizarAnexos(ctx context.Context, tarefaID int32
 }
 
 func (s *TarefaAnexoService) ListarPorTarefa(ctx context.Context, tarefaID int32) ([]repository.TarefasAnexo, error) {
-	return s.anexoRepository.ListTarefaAnexosByTarefa(ctx, tarefaID)
+	return s.anexoRepository.ListTarefaAnexosByTarefa(ctx, int(tarefaID))
 }
 
 func (s *TarefaAnexoService) GerarURL(ctx context.Context, anexoID int32) (string, *repository.TarefasAnexo, error) {

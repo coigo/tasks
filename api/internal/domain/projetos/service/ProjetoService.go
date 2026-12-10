@@ -7,7 +7,6 @@ import (
 	"tasks/internal/llm"
 	"tasks/internal/utils"
 
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type ProjetoService struct {
@@ -65,9 +64,13 @@ func (s *ProjetoService) Remover(ctx context.Context, id int32) error {
 }
 
 func (s *ProjetoService) AtualizarDetalhes(ctx context.Context, id int32, detalhes string) error {
+	var detalhesPtr *string
+	if detalhes != "" {
+		detalhesPtr = &detalhes
+	}
 	err := s.projetoRepository.UpdateProjetoDetalhes(ctx, repository.UpdateProjetoDetalhesParams{
 		ID:       id,
-		Detalhes: pgtype.Text{String: detalhes, Valid: detalhes != ""},
+		Detalhes: detalhesPtr,
 	})
 	if err != nil {
 		return fmt.Errorf("erro ao atualizar os detalhes: %w", err)
@@ -78,24 +81,23 @@ func (s *ProjetoService) AtualizarDetalhes(ctx context.Context, id int32, detalh
 		return fmt.Errorf("erro ao gerar novos chunks: %w", err)
 	}
 	
-	err = s.projetoRepository.DeleteProjetoDetalhesChunksByProjeto(ctx, id)
+	err = s.projetoRepository.DeleteProjetoDetalhesChunksByProjeto(ctx, int(id))
 	if err != nil {
 		return fmt.Errorf("erro ao apagar chunks antigos: %w", err)
 	}
 	
 	for i, chunk := range chunks {
 		_, err := s.projetoRepository.CreateProjetoDetalhesChunk(ctx, repository.CreateProjetoDetalhesChunkParams{
-			ProjetoID: id,
-			Content: chunk,
-			HeaderPath: pgtype.Text{String: "teste"},
-			Ordem: int32(i),
+			ProjetoID: int(id),
+			Content:   chunk,
+			Ordem:     i,
 		})
 		if err != nil {
 			return fmt.Errorf("erro ao criar chunk: %w", err)
 		}
 	}
 
-	err = s.projetoRepository.UpdateProjetoDetalhesChunksPesquisa(ctx, id)
+	err = s.projetoRepository.UpdateProjetoDetalhesChunksPesquisa(ctx, int(id))
 	if err != nil {
 		return fmt.Errorf("erro ao atualizar pesquisa dos chunks: %w", err)
 	}
@@ -109,7 +111,7 @@ func (s *ProjetoService) ProjetoDetalheRAG(ctx context.Context, id int32, prompt
 	fmt.Printf("prompt projeto %v -> %v\n", id, prompt)
 	result, err := s.projetoRepository.SearchProjetoDetalhesChunks(ctx, repository.SearchProjetoDetalhesChunksParams{
 		Prompt:    prompt,
-		ProjetoID: id,
+		ProjetoID: int(id),
 		Limite:    3,
 	})
 	if err != nil {
