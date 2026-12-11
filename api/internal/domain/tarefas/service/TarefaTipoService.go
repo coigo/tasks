@@ -4,18 +4,18 @@ import (
 	"context"
 	"fmt"
 
-	"tasks/internal/domain/tarefas/contratos"
+	"tasks/internal/domain/tarefas/model"
 )
 
 type TarefaTipoService struct {
-	repository contratos.TarefaTipoRepositorio
+	repository model.TarefaTipoRepositorio
 }
 
-func NewTarefaTipoService(repo contratos.TarefaTipoRepositorio) *TarefaTipoService {
+func NewTarefaTipoService(repo model.TarefaTipoRepositorio) *TarefaTipoService {
 	return &TarefaTipoService{repository: repo}
 }
 
-func (s *TarefaTipoService) Criar(ctx context.Context, descricao string) (*contratos.TipoTarefa, error) {
+func (s *TarefaTipoService) Criar(ctx context.Context, descricao string) (*model.TarefaTipo, error) {
 	if descricao == "" {
 		return nil, fmt.Errorf("descricao e obrigatoria")
 	}
@@ -26,7 +26,7 @@ func (s *TarefaTipoService) Criar(ctx context.Context, descricao string) (*contr
 	return &tipo, nil
 }
 
-func (s *TarefaTipoService) BuscarPorId(ctx context.Context, id int32) (*contratos.TipoTarefa, error) {
+func (s *TarefaTipoService) BuscarPorId(ctx context.Context, id int32) (*model.TarefaTipo, error) {
 	tipo, err := s.repository.GetTarefaTipoById(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("tipo nao encontrado: %w", err)
@@ -34,15 +34,15 @@ func (s *TarefaTipoService) BuscarPorId(ctx context.Context, id int32) (*contrat
 	return &tipo, nil
 }
 
-func (s *TarefaTipoService) Listar(ctx context.Context) ([]contratos.TipoTarefa, error) {
+func (s *TarefaTipoService) Listar(ctx context.Context) ([]model.TarefaTipo, error) {
 	return s.repository.ListTarefaTipos(ctx)
 }
 
-func (s *TarefaTipoService) Atualizar(ctx context.Context, id int32, descricao string) (*contratos.TipoTarefa, error) {
+func (s *TarefaTipoService) Atualizar(ctx context.Context, id int32, descricao string) (*model.TarefaTipo, error) {
 	if descricao == "" {
 		return nil, fmt.Errorf("descricao e obrigatoria")
 	}
-	tipo, err := s.repository.UpdateTarefaTipo(ctx, contratos.DadosAtualizarTarefaTipo{
+	tipo, err := s.repository.UpdateTarefaTipo(ctx, model.DadosAtualizarTarefaTipo{
 		ID:        id,
 		Descricao: descricao,
 	})

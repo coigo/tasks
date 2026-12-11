@@ -4,26 +4,26 @@ import (
 	"context"
 	"fmt"
 
-	"tasks/internal/domain/tarefas/contratos"
+	"tasks/internal/domain/tarefas/model"
 	"tasks/internal/utils"
 	"time"
 
 )
 
 type RelatorioService struct {
-	tarefaRepository contratos.TarefaRepositorio
+	tarefaRepository model.TarefaRepositorio
 }
 
-func NewRelatorioService(repo contratos.TarefaRepositorio) *RelatorioService {
+func NewRelatorioService(repo model.TarefaRepositorio) *RelatorioService {
 	return &RelatorioService{tarefaRepository: repo}
 }
 
-func (s *RelatorioService) TarefasMovimentadasNoPeriodo(ctx context.Context, dataInicio, dataFim time.Time, responsavelID int32) ([]contratos.TarefaMovimentada, error) {
+func (s *RelatorioService) TarefasMovimentadasNoPeriodo(ctx context.Context, dataInicio, dataFim time.Time, responsavelID int32) ([]model.TarefaDetalhada, error) {
 	if dataInicio.IsZero() || dataFim.IsZero() {
 		return nil, fmt.Errorf("data inicio e data fim sao obrigatorias")
 	}
 
-	params := contratos.DadosListarTarefasMovimentadasNoPeriodo{
+	params := model.DadosListarTarefasMovimentadasNoPeriodo{
 		DataInicio:    &dataInicio,
 		DataFim:       &dataFim,
 		ResponsavelID: responsavelID,

@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"strings"
 
-	"tasks/internal/domain/fila/contratos"
+	"tasks/internal/domain/fila/model"
 	"tasks/internal/utils"
 )
 
-func (s *FilaService) ListarParaAgente(ctx context.Context, usuarioID, projetoID int32, status, busca string, limite int32) ([]contratos.TarefaAgente, error) {
+func (s *FilaService) ListarParaAgente(ctx context.Context, usuarioID, projetoID int32, status, busca string, limite int32) ([]model.TarefaAgente, error) {
 	if limite <= 0 {
 		limite = 20
 	}
-	filtro := contratos.FiltroTarefasAgente{
+	filtro := model.FiltroTarefasAgente{
 		ProjetoID: ptrProjeto(projetoID),
 		Busca:     strings.TrimSpace(busca),
 		Limite:    min(limite, 50),

@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"tasks/internal/domain/tarefas/contratos"
+	"tasks/internal/domain/tarefas/model"
 )
 
 type HistoricoTarefa struct {
@@ -16,16 +16,16 @@ type HistoricoTarefa struct {
 }
 
 type TarefaHistoricoService struct {
-	historicoRepository contratos.TarefaHistoricoRepositorio
+	historicoRepository model.TarefaHistoricoRepositorio
 }
 
-func NewTarefaHistoricoService(historicoRepo contratos.TarefaHistoricoRepositorio) *TarefaHistoricoService {
+func NewTarefaHistoricoService(historicoRepo model.TarefaHistoricoRepositorio) *TarefaHistoricoService {
 	return &TarefaHistoricoService{
 		historicoRepository: historicoRepo,
 	}
 }
 
-func (s *TarefaHistoricoService) ListarPorTarefa(ctx context.Context, tarefaID int32) ([]contratos.HistoricoListagem, error) {
+func (s *TarefaHistoricoService) ListarPorTarefa(ctx context.Context, tarefaID int32) ([]model.HistoricoListagem, error) {
 	return s.historicoRepository.ListTarefaHistoricoByTarefa(ctx, int(tarefaID))
 }
 
@@ -37,7 +37,7 @@ func (s *TarefaHistoricoService) Registrar(ctx context.Context, in HistoricoTare
 
 // RegistrarComMotivo registra o histórico com um motivo opcional (nil = sem motivo).
 func (s *TarefaHistoricoService) RegistrarComMotivo(ctx context.Context, in HistoricoTarefa) error {
-	_, err := s.historicoRepository.CreateTarefaHistorico(ctx, contratos.DadosCriarTarefaHistorico{
+	_, err := s.historicoRepository.CreateTarefaHistorico(ctx, model.DadosCriarTarefaHistorico{
 		TarefaID:      int(in.TarefaID),
 		Campo:         in.Campo,
 		ValorAnterior: in.ValorAnterior,

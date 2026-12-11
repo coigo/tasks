@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"tasks/internal/domain/auth/contratos"
+	"tasks/internal/domain/auth/model"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -27,11 +27,11 @@ type Tokens struct {
 }
 
 type AuthService struct {
-	usuarioRepository contratos.UsuarioRepositorio
+	usuarioRepository model.UsuarioRepositorio
 	jwtSecret         []byte
 }
 
-func NewAuthService(repo contratos.UsuarioRepositorio) *AuthService {
+func NewAuthService(repo model.UsuarioRepositorio) *AuthService {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
 		secret = "tasks-secret-key"
@@ -55,7 +55,7 @@ func (s *AuthService) VerificarSenha(senha, hash string) bool {
 	return err == nil
 }
 
-func (s *AuthService) Login(ctx context.Context, usuario, senha string) (*Tokens, *contratos.CredenciaisUsuario, error) {
+func (s *AuthService) Login(ctx context.Context, usuario, senha string) (*Tokens, *model.Usuario, error) {
 	usuarioReg, err := s.usuarioRepository.GetUsuarioByUsuario(ctx, usuario)
 	if err != nil {
 		return nil, nil, errors.New("credenciais invalidas")

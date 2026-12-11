@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"time"
 
-	"tasks/internal/domain/tarefas/contratos"
+	"tasks/internal/domain/tarefas/model"
 	"tasks/internal/utils"
 )
 
 type TarefaService struct {
-	tarefaRepository   contratos.TarefaRepositorio
-	projetoRepository  contratos.ProjetoRepositorio
-	situacaoRepository contratos.TarefaSituacaoRepositorio
-	usuarioRepository contratos.UsuarioRepositorio
+	tarefaRepository   model.TarefaRepositorio
+	projetoRepository  model.ProjetoRepositorio
+	situacaoRepository model.TarefaSituacaoRepositorio
+	usuarioRepository model.UsuarioRepositorio
 	historicoService   *TarefaHistoricoService
 }
 
@@ -114,10 +114,10 @@ func ValidarAtributosFila(a AtributosFila, aplicarPadrao bool) (string, string, 
 }
 
 func NewTarefaService(
-	repo contratos.TarefaRepositorio,
-	projeto contratos.ProjetoRepositorio,
-	situacao contratos.TarefaSituacaoRepositorio,
-	usuario contratos.UsuarioRepositorio,
+	repo model.TarefaRepositorio,
+	projeto model.ProjetoRepositorio,
+	situacao model.TarefaSituacaoRepositorio,
+	usuario model.UsuarioRepositorio,
 	historico *TarefaHistoricoService,
 ) *TarefaService {
 	return &TarefaService{
@@ -129,7 +129,7 @@ func NewTarefaService(
 	}
 }
 
-func (s *TarefaService) Criar(ctx context.Context, in CriarTarefaInput) (*contratos.TarefaGravada, error) {
+func (s *TarefaService) Criar(ctx context.Context, in CriarTarefaInput) (*model.Tarefa, error) {
 
 	prioridadeParam, complexidadeParam, err := ValidarAtributosFila(AtributosFila{
 		Prioridade: in.Prioridade,
@@ -198,7 +198,7 @@ func (s *TarefaService) Criar(ctx context.Context, in CriarTarefaInput) (*contra
 		utils.ClearHtml(valorOuVazio(in.Descricao)),
 	)
 
-	tarefa, err := s.tarefaRepository.CreateTarefa(ctx, contratos.DadosCriarTarefa{
+	tarefa, err := s.tarefaRepository.CreateTarefa(ctx, model.DadosCriarTarefa{
 		Numero:         numero,
 		Ano:            ano,
 		Titulo:         in.Titulo,
@@ -221,7 +221,7 @@ func (s *TarefaService) Criar(ctx context.Context, in CriarTarefaInput) (*contra
 	return &tarefa, nil
 }
 
-func (s *TarefaService) BuscarPorId(ctx context.Context, id int32) (*contratos.TarefaDetalhada, error) {
+func (s *TarefaService) BuscarPorId(ctx context.Context, id int32) (*model.TarefaDetalhada, error) {
 	tarefa, err := s.tarefaRepository.GetTarefaById(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("tarefa nao encontrada: %w", err)
@@ -229,16 +229,16 @@ func (s *TarefaService) BuscarPorId(ctx context.Context, id int32) (*contratos.T
 	return &tarefa, nil
 }
 
-func (s *TarefaService) Listar(ctx context.Context, filtro contratos.FiltroListagem) ([]contratos.TarefaListada, error) {
+func (s *TarefaService) Listar(ctx context.Context, filtro model.FiltroListagem) ([]model.TarefaDetalhada, error) {
 	return s.tarefaRepository.Listar(ctx, filtro)
 }
 
-func (s *TarefaService) ListarSubtarefas(ctx context.Context, tarefaPaiID int32) ([]contratos.TarefaDetalhada, error) {
+func (s *TarefaService) ListarSubtarefas(ctx context.Context, tarefaPaiID int32) ([]model.TarefaDetalhada, error) {
 	pai := int(tarefaPaiID)
 	return s.tarefaRepository.ListSubtarefasByTarefaPai(ctx, &pai)
 }
 
-func (s *TarefaService) Atualizar(ctx context.Context, in AtualizarTarefaInput) (*contratos.TarefaAtualizada, error) {
+func (s *TarefaService) Atualizar(ctx context.Context, in AtualizarTarefaInput) (*model.Tarefa, error) {
 	if in.Titulo == "" {
 		return nil, fmt.Errorf("titulo e obrigatorio")
 	}
@@ -283,7 +283,7 @@ func (s *TarefaService) Atualizar(ctx context.Context, in AtualizarTarefaInput) 
 	}
 	responsavelChanged := responsavelAtualID != in.ResponsavelID
 
-	tarefa, err := s.tarefaRepository.UpdateTarefa(ctx, contratos.DadosAtualizarTarefa{
+	tarefa, err := s.tarefaRepository.UpdateTarefa(ctx, model.DadosAtualizarTarefa{
 		ID:             int32(in.Id),
 		Titulo:         in.Titulo,
 		Descricao:      ptrNaoVazio(in.Descricao),
@@ -350,7 +350,7 @@ func (s *TarefaService) Mover(ctx context.Context, tarefaID, novaSituacaoID, cri
 		return nil
 	}
 
-	if err := s.tarefaRepository.UpdateSituacaoTarefa(ctx, contratos.DadosAtualizarSituacaoTarefa{
+	if err := s.tarefaRepository.UpdateSituacaoTarefa(ctx, model.DadosAtualizarSituacaoTarefa{
 		ID:         tarefaID,
 		SituacaoID: int(novaSituacaoID),
 	}); err != nil {
@@ -394,7 +394,7 @@ func (s *TarefaService) validarCiclo(ctx context.Context, tarefaID, novoPaiID in
 }
 
 func (s *TarefaService) Metricas(ctx context.Context, dataInicio, dataFim time.Time) (map[string]interface{}, error) {
-	totalProjetos, err := s.tarefaRepository.CountProjetosCriadosNoPeriodo(ctx, contratos.DadosContarProjetosCriadosNoPeriodo{
+	totalProjetos, err := s.tarefaRepository.CountProjetosCriadosNoPeriodo(ctx, model.DadosContarProjetosCriadosNoPeriodo{
 		DataInicio: &dataInicio,
 		DataFim:    &dataFim,
 	})
@@ -402,7 +402,7 @@ func (s *TarefaService) Metricas(ctx context.Context, dataInicio, dataFim time.T
 		return nil, err
 	}
 
-	tarefasAbertas, err := s.tarefaRepository.CountTarefasAbertasNoPeriodo(ctx, contratos.DadosContarTarefasAbertasNoPeriodo{
+	tarefasAbertas, err := s.tarefaRepository.CountTarefasAbertasNoPeriodo(ctx, model.DadosContarTarefasAbertasNoPeriodo{
 		DataInicio: &dataInicio,
 		DataFim:    &dataFim,
 	})
@@ -410,7 +410,7 @@ func (s *TarefaService) Metricas(ctx context.Context, dataInicio, dataFim time.T
 		return nil, err
 	}
 
-	tarefasEncerradas, err := s.tarefaRepository.CountTarefasEncerradasNoPeriodo(ctx, contratos.DadosContarTarefasEncerradasNoPeriodo{
+	tarefasEncerradas, err := s.tarefaRepository.CountTarefasEncerradasNoPeriodo(ctx, model.DadosContarTarefasEncerradasNoPeriodo{
 		DataInicio: &dataInicio,
 		DataFim:    &dataFim,
 	})

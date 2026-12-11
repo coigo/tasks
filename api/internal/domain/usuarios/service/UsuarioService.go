@@ -10,17 +10,16 @@ import (
 	"strings"
 	authservice "tasks/internal/domain/auth/service"
 
-	"tasks/internal/domain/usuarios/contratos"
-	"tasks/internal/models"
+	"tasks/internal/domain/usuarios/model"
 	"time"
 )
 
 type UsuarioService struct {
-	usuarioRepository contratos.UsuarioRepositorio
+	usuarioRepository model.UsuarioRepositorio
 	authService       *authservice.AuthService
 }	
 
-func NewUsuarioService(repo contratos.UsuarioRepositorio, authService *authservice.AuthService) *UsuarioService {
+func NewUsuarioService(repo model.UsuarioRepositorio, authService *authservice.AuthService) *UsuarioService {
 	return &UsuarioService{
 		usuarioRepository: repo,
 		authService:       authService,
@@ -47,7 +46,7 @@ func (s *UsuarioService) SeedAdmin(ctx context.Context) error {
 		return err
 	}
 
-	_, err = s.usuarioRepository.CreateUsuario(ctx, contratos.DadosCriarUsuario{
+	_, err = s.usuarioRepository.CreateUsuario(ctx, model.DadosCriarUsuario{
 		Nome:  "Administrador",
 		Usuario: usuario,
 		Senha: senhaHash,
@@ -60,7 +59,7 @@ func (s *UsuarioService) SeedAdmin(ctx context.Context) error {
 	return nil
 }
 
-func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string) (*contratos.UsuarioCriado, error) {
+func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string) (*model.Usuario, error) {
 	if nome == "" || usuario == "" || senha == "" {
 		return nil, errors.New("nome, usuario e senha sao obrigatorios")
 	}
@@ -70,7 +69,7 @@ func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string)
 		return nil, err
 	}
 
-	usuarioReg, err := s.usuarioRepository.CreateUsuario(ctx, contratos.DadosCriarUsuario{
+	usuarioReg, err := s.usuarioRepository.CreateUsuario(ctx, model.DadosCriarUsuario{
 		Nome:  nome,
 		Usuario: usuario,
 		Senha: senhaHash,
@@ -82,7 +81,7 @@ func (s *UsuarioService) Criar(ctx context.Context, nome, usuario, senha string)
 	return &usuarioReg, nil
 }
 
-func (s *UsuarioService) BuscarPorId(ctx context.Context, id int32) (*contratos.UsuarioConsultado, error) {
+func (s *UsuarioService) BuscarPorId(ctx context.Context, id int32) (*model.Usuario, error) {
 	usuario, err := s.usuarioRepository.GetUsuarioById(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("usuario nao encontrado: %w", err)
@@ -90,11 +89,11 @@ func (s *UsuarioService) BuscarPorId(ctx context.Context, id int32) (*contratos.
 	return &usuario, nil
 }
 
-func (s *UsuarioService) Listar(ctx context.Context) ([]contratos.UsuarioListado, error) {
+func (s *UsuarioService) Listar(ctx context.Context) ([]model.Usuario, error) {
 	return s.usuarioRepository.ListUsuarios(ctx)
 }
 
-func (s *UsuarioService) Atualizar(ctx context.Context, id int32, nome, usuario, senha string) (*contratos.UsuarioAtualizado, error) {
+func (s *UsuarioService) Atualizar(ctx context.Context, id int32, nome, usuario, senha string) (*model.Usuario, error) {
 	var senhaHash string
 	if senha != "" {
 		h, err := s.authService.HashSenha(senha)
@@ -104,7 +103,7 @@ func (s *UsuarioService) Atualizar(ctx context.Context, id int32, nome, usuario,
 		senhaHash = h
 	}
 
-	usuarioReg, err := s.usuarioRepository.UpdateUsuario(ctx, contratos.DadosAtualizarUsuario{
+	usuarioReg, err := s.usuarioRepository.UpdateUsuario(ctx, model.DadosAtualizarUsuario{
 		ID:    id,
 		Nome:  nome,
 		Usuario: usuario,
@@ -120,13 +119,13 @@ func (s *UsuarioService) Remover(ctx context.Context, id int32) error {
 	return s.usuarioRepository.DeleteUsuario(ctx, id)
 }
 
-func (s *UsuarioService) BuscarNotificacoes(ctx context.Context, id int32) ([]models.UsuarioNotificacao, error) {
+func (s *UsuarioService) BuscarNotificacoes(ctx context.Context, id int32) ([]model.UsuarioNotificacao, error) {
 	notificacoesBin, err :=s.usuarioRepository.ListNotificacoes(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("Erro ao buscar notificacoes: %w", err)
 	}
 
-	var notificacoes []models.UsuarioNotificacao
+	var notificacoes []model.UsuarioNotificacao
 	err = json.Unmarshal(notificacoesBin, &notificacoes)
 	if err != nil {
 		return nil, fmt.Errorf("Erro ao formatar notificacoes: %w", err)
@@ -134,20 +133,20 @@ func (s *UsuarioService) BuscarNotificacoes(ctx context.Context, id int32) ([]mo
 	return notificacoes, nil
 }
 
-func (s *UsuarioService) LetNotificacao(ctx context.Context, arg models.LerNotificacao) error {
+func (s *UsuarioService) LetNotificacao(ctx context.Context, arg model.LerNotificacao) error {
 
 	usuarioNotificacoes, err :=s.usuarioRepository.ListNotificacoes(ctx, arg.UsuarioId)
 	if err != nil {
 		return fmt.Errorf("Notificacoes nao encontradas: %w", err)
 	}
 
-	var notificacoes []models.UsuarioNotificacao
+	var notificacoes []model.UsuarioNotificacao
 	err = json.Unmarshal(usuarioNotificacoes, &notificacoes)
 	if err != nil {
 		return fmt.Errorf("Erro ao formatar notificacoes: %w", err)
 	}
 	
-	i := slices.IndexFunc(notificacoes, func (n models.UsuarioNotificacao) bool {
+	i := slices.IndexFunc(notificacoes, func (n model.UsuarioNotificacao) bool {
 		return n.ID == arg.ID
 	})
 
@@ -163,14 +162,14 @@ func (s *UsuarioService) LetNotificacao(ctx context.Context, arg models.LerNotif
 		return fmt.Errorf("erro ao formatar as notificacoes: %w", err)
 	}
 
-	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, contratos.DadosAtualizarUsuarioNotificacoes{
+	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, model.DadosAtualizarUsuarioNotificacoes{
 		Notificacoes: notificacoesFormat,
 		ID:           arg.UsuarioId,
 	})
 
 }
 
-func (s *UsuarioService) NotificarUsuario(ctx context.Context, notificacao models.CriarUsuarioNotificacao) error {
+func (s *UsuarioService) NotificarUsuario(ctx context.Context, notificacao model.CriarUsuarioNotificacao) error {
 	
 	// if notificacao.ResponsavelId == notificacao.UsuarioNotificadoId {
 	// 	return nil
@@ -190,12 +189,12 @@ func (s *UsuarioService) NotificarUsuario(ctx context.Context, notificacao model
 	redirecionarPara := fmt.Sprintf("/tarefas/%v", notificacao.TarefaId)
 	criadoEm := time.Now()
 	
-	var notificacoes []models.UsuarioNotificacao
+	var notificacoes []model.UsuarioNotificacao
 	if err := json.Unmarshal(usuarioNotificado.Notificacoes, &notificacoes); err != nil {
 		return nil
 	}
 
-	novaNotificacao := []models.UsuarioNotificacao{{
+	novaNotificacao := []model.UsuarioNotificacao{{
 		ID: 					criadoEm.Unix(),
 		Mensagem:         mensagem,
 		RedirecionarPara: redirecionarPara,
@@ -214,7 +213,7 @@ func (s *UsuarioService) NotificarUsuario(ctx context.Context, notificacao model
 		return fmt.Errorf("erro ao formatar as notificacoes: %w", err)
 	}
 
-	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, contratos.DadosAtualizarUsuarioNotificacoes{
+	return s.usuarioRepository.UpdateUsuarioNotificacoes(ctx, model.DadosAtualizarUsuarioNotificacoes{
 		Notificacoes: notificacoesFormat,
 		ID:           usuarioNotificado.ID,
 	})

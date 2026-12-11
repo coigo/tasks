@@ -4,11 +4,11 @@ import (
 	"net/http"
 	"strconv"
 	authservice "tasks/internal/domain/auth/service"
-	"tasks/internal/domain/tarefas/contratos"
+	"tasks/internal/domain/tarefas/model"
 	"tasks/internal/domain/tarefas/service"
 	usuarioservice "tasks/internal/domain/usuarios/service"
 	"tasks/internal/middleware"
-	"tasks/internal/models"
+	usuariomodel "tasks/internal/domain/usuarios/model"
 	"tasks/internal/utils"
 
 	"github.com/gin-gonic/gin"
@@ -90,7 +90,7 @@ func (h *TarefaHandler) Listar(ctx *gin.Context) {
 	busca := ctx.Query("busca")
 	incluirEncerradas := ctx.Query("incluir_encerradas") == "true"
 
-	tarefas, err := h.service.Listar(ctx.Request.Context(), contratos.FiltroListagem{
+	tarefas, err := h.service.Listar(ctx.Request.Context(), model.FiltroListagem{
 		ResponsavelID:     responsavelID,
 		SituacaoID:        situacaoID,
 		TipoID:            tipoID,
@@ -169,7 +169,7 @@ func (h *TarefaHandler) Criar(ctx *gin.Context) {
 	}
 
 	if tarefa.ResponsavelID != nil {
-		_ = h.usuarioService.NotificarUsuario(ctx, models.CriarUsuarioNotificacao{
+		_ = h.usuarioService.NotificarUsuario(ctx, usuariomodel.CriarUsuarioNotificacao{
 			ResponsavelId:       criadoPorID,
 			TarefaId:            tarefa.ID,
 			ProjetoId:           int32(tarefa.ProjetoID),

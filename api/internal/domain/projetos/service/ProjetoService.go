@@ -4,18 +4,18 @@ import (
 	"context"
 	"fmt"
 
-	"tasks/internal/domain/projetos/contratos"
+	"tasks/internal/domain/projetos/model"
 	"tasks/internal/llm"
 	"tasks/internal/utils"
 
 )
 
 type ProjetoService struct {
-	projetoRepository contratos.ProjetoRepositorio
+	projetoRepository model.ProjetoRepositorio
 	llmProvider llm.OpenAiProvider
 }
 
-func NewProjetoService(repo contratos.ProjetoRepositorio, llm llm.OpenAiProvider) *ProjetoService {
+func NewProjetoService(repo model.ProjetoRepositorio, llm llm.OpenAiProvider) *ProjetoService {
 	return &ProjetoService{
 		projetoRepository: repo,
 		llmProvider: llm,
@@ -23,7 +23,7 @@ func NewProjetoService(repo contratos.ProjetoRepositorio, llm llm.OpenAiProvider
 	}
 }
 
-func (s *ProjetoService) Criar(ctx context.Context, nome string) (*contratos.ProjetoCriado, error) {
+func (s *ProjetoService) Criar(ctx context.Context, nome string) (*model.Projeto, error) {
 	if nome == "" {
 		return nil, fmt.Errorf("nome do projeto e obrigatorio")
 	}
@@ -34,7 +34,7 @@ func (s *ProjetoService) Criar(ctx context.Context, nome string) (*contratos.Pro
 	return &projeto, nil
 }
 
-func (s *ProjetoService) BuscarPorId(ctx context.Context, id int32) (*contratos.ProjetoDetalhado, error) {
+func (s *ProjetoService) BuscarPorId(ctx context.Context, id int32) (*model.Projeto, error) {
 	projeto, err := s.projetoRepository.GetProjetoById(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("projeto nao encontrado: %w", err)
@@ -42,15 +42,15 @@ func (s *ProjetoService) BuscarPorId(ctx context.Context, id int32) (*contratos.
 	return &projeto, nil
 }
 
-func (s *ProjetoService) Listar(ctx context.Context) ([]contratos.ProjetoListado, error) {
+func (s *ProjetoService) Listar(ctx context.Context) ([]model.Projeto, error) {
 	return s.projetoRepository.ListProjetos(ctx)
 }
 
-func (s *ProjetoService) Atualizar(ctx context.Context, id int32, nome string) (*contratos.ProjetoAtualizado, error) {
+func (s *ProjetoService) Atualizar(ctx context.Context, id int32, nome string) (*model.Projeto, error) {
 	if nome == "" {
 		return nil, fmt.Errorf("nome do projeto e obrigatorio")
 	}
-	projeto, err := s.projetoRepository.UpdateProjeto(ctx, contratos.DadosAtualizarProjeto{
+	projeto, err := s.projetoRepository.UpdateProjeto(ctx, model.DadosAtualizarProjeto{
 		ID:   id,
 		Nome: nome,
 	})
@@ -69,7 +69,7 @@ func (s *ProjetoService) AtualizarDetalhes(ctx context.Context, id int32, detalh
 	if detalhes != "" {
 		detalhesPtr = &detalhes
 	}
-	err := s.projetoRepository.UpdateProjetoDetalhes(ctx, contratos.DadosAtualizarProjetoDetalhes{
+	err := s.projetoRepository.UpdateProjetoDetalhes(ctx, model.DadosAtualizarProjetoDetalhes{
 		ID:       id,
 		Detalhes: detalhesPtr,
 	})
@@ -88,7 +88,7 @@ func (s *ProjetoService) AtualizarDetalhes(ctx context.Context, id int32, detalh
 	}
 	
 	for i, chunk := range chunks {
-		_, err := s.projetoRepository.CreateProjetoDetalhesChunk(ctx, contratos.DadosCriarProjetoDetalhesChunk{
+		_, err := s.projetoRepository.CreateProjetoDetalhesChunk(ctx, model.DadosCriarProjetoDetalhesChunk{
 			ProjetoID: int(id),
 			Content:   chunk,
 			Ordem:     i,
@@ -110,7 +110,7 @@ func (s *ProjetoService) ProjetoDetalheRAG(ctx context.Context, id int32, prompt
 	// TODO: medida provisoria - o prompt e enviado diretamente para a query,
 	// que converte espacos em OR. Reavaliar quando houver parser de prompt.
 	fmt.Printf("prompt projeto %v -> %v\n", id, prompt)
-	result, err := s.projetoRepository.SearchProjetoDetalhesChunks(ctx, contratos.DadosBuscarProjetoDetalhesChunks{
+	result, err := s.projetoRepository.SearchProjetoDetalhesChunks(ctx, model.DadosBuscarProjetoDetalhesChunks{
 		Prompt:    prompt,
 		ProjetoID: int(id),
 		Limite:    3,

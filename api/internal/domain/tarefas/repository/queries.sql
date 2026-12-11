@@ -8,16 +8,16 @@ ORDER BY descricao;
 
 -- consulta: CreateTarefaSituacao
 INSERT INTO tarefas_situacoes (descricao, encerra_tarefa, cor)
-VALUES (@Descricao, @EncerraTarefa, @Cor)
+VALUES (:descricao, :encerra_tarefa, :cor)
 RETURNING id, descricao, encerra_tarefa, cor, criado_em, atualizado_em;
 
 -- consulta: UpdateTarefaSituacao
 UPDATE tarefas_situacoes
-SET descricao = @Descricao,
-    encerra_tarefa = @EncerraTarefa,
-    cor = @Cor,
+SET descricao = :descricao,
+    encerra_tarefa = :encerra_tarefa,
+    cor = :cor,
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = @ID
+WHERE id = :id
 RETURNING id, descricao, encerra_tarefa, cor, criado_em, atualizado_em;
 
 -- consulta: DeleteTarefaSituacao
@@ -38,9 +38,9 @@ RETURNING id, descricao, criado_em, atualizado_em;
 
 -- consulta: UpdateTarefaTipo
 UPDATE tarefas_tipo
-SET descricao = @Descricao,
+SET descricao = :descricao,
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = @ID
+WHERE id = :id
 RETURNING id, descricao, criado_em, atualizado_em;
 
 -- consulta: DeleteTarefaTipo
@@ -56,8 +56,8 @@ INSERT INTO tarefas (
     inicio_previsto, prazo, tarefa_pai_id, pesquisa,
     prioridade, complexidade
 )
-VALUES (@Numero, @Ano, @Titulo, @Descricao, @ProjetoID, @CriadoPorID, @ResponsavelID, @SituacaoID, @TipoID, @InicioPrevisto, @Prazo, @TarefaPaiID, to_tsvector('portuguese', @Pesquisa::text),
-    COALESCE(@Prioridade::text, 'media'), @Complexidade::text)
+VALUES (:numero, :ano, :titulo, :descricao, :projeto_id, :criado_por_id, :responsavel_id, :situacao_id, :tipo_id, :inicio_previsto, :prazo, :tarefa_pai_id, to_tsvector('portuguese', CAST(:pesquisa AS text)),
+    COALESCE(CAST(:prioridade AS text), 'media'), CAST(:complexidade AS text))
 RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em, pesquisa;
 
 -- consulta: GetTarefaById
@@ -100,46 +100,46 @@ JOIN usuarios u_criado ON u_criado.id = t.criado_por_id
 LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
-WHERE (@ResponsavelID::int = 0 OR t.responsavel_id = @ResponsavelID)
-  AND (@SituacaoID::int = 0 OR t.situacao_id = @SituacaoID)
-  AND (@TipoID::int = 0 OR t.tipo_id = @TipoID)
-  AND (@ProjetoID::int = 0 OR t.projeto_id = @ProjetoID)
+WHERE (CAST(:responsavel_id AS int) = 0 OR t.responsavel_id = :responsavel_id)
+  AND (CAST(:situacao_id AS int) = 0 OR t.situacao_id = :situacao_id)
+  AND (CAST(:tipo_id AS int) = 0 OR t.tipo_id = :tipo_id)
+  AND (CAST(:projeto_id AS int) = 0 OR t.projeto_id = :projeto_id)
   AND (
-    @Busca::text = ''
-    OR t.pesquisa @@ websearch_to_tsquery('portuguese', @Busca::text)
+    CAST(:busca AS text) = ''
+    OR t.pesquisa @@ websearch_to_tsquery('portuguese', CAST(:busca AS text))
   )
-  AND (@IncluirEncerradas::bool OR s.encerra_tarefa = FALSE)
+  AND (CAST(:incluir_encerradas AS bool) OR s.encerra_tarefa = FALSE)
 ORDER BY t.atualizado_em DESC, t.id DESC;
 
 -- consulta: UpdateTarefa
 UPDATE tarefas
-SET titulo = @Titulo,
-    descricao = @Descricao,
-    projeto_id = @ProjetoID,
-    responsavel_id = @ResponsavelID,
-    situacao_id = @SituacaoID,
-    tipo_id = @TipoID,
-    inicio_previsto = @InicioPrevisto,
-    prazo = @Prazo,
-    tarefa_pai_id = @TarefaPaiID,
-    prioridade = COALESCE(@Prioridade::text, prioridade),
-    complexidade = COALESCE(@Complexidade::text, complexidade),
+SET titulo = :titulo,
+    descricao = :descricao,
+    projeto_id = :projeto_id,
+    responsavel_id = :responsavel_id,
+    situacao_id = :situacao_id,
+    tipo_id = :tipo_id,
+    inicio_previsto = :inicio_previsto,
+    prazo = :prazo,
+    tarefa_pai_id = :tarefa_pai_id,
+    prioridade = COALESCE(CAST(:prioridade AS text), prioridade),
+    complexidade = COALESCE(CAST(:complexidade AS text), complexidade),
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = @ID
+WHERE id = :id
 RETURNING id, numero, ano, titulo, descricao, projeto_id, criado_por_id, responsavel_id, situacao_id, tipo_id, inicio_previsto, prazo, tarefa_pai_id, prioridade, complexidade, assumida_em, criado_em, atualizado_em;
 
 -- consulta: AtualizarTarefaAgente
 UPDATE tarefas t
-SET titulo = COALESCE(@Titulo::text, t.titulo),
-    descricao = COALESCE(@Descricao::text, t.descricao),
-    prioridade = COALESCE(@Prioridade::text, t.prioridade),
-    complexidade = COALESCE(@Complexidade::text, t.complexidade),
+SET titulo = COALESCE(CAST(:titulo AS text), t.titulo),
+    descricao = COALESCE(CAST(:descricao AS text), t.descricao),
+    prioridade = COALESCE(CAST(:prioridade AS text), t.prioridade),
+    complexidade = COALESCE(CAST(:complexidade AS text), t.complexidade),
     pesquisa = to_tsvector('portuguese', concat_ws(' ', p.nome, s.descricao,
-        COALESCE(@Titulo::text, t.titulo),
-        regexp_replace(COALESCE(@Descricao::text, t.descricao, ''), '<[^>]*>', ' ', 'g'))),
+        COALESCE(CAST(:titulo AS text), t.titulo),
+        regexp_replace(COALESCE(CAST(:descricao AS text), t.descricao, ''), '<[^>]*>', ' ', 'g'))),
     atualizado_em = CURRENT_TIMESTAMP
 FROM projetos p, tarefas_situacoes s
-WHERE t.id = @ID AND (t.responsavel_id IS NULL OR t.responsavel_id = @UsuarioID)
+WHERE t.id = :id AND (t.responsavel_id IS NULL OR t.responsavel_id = :usuario_id)
   AND p.id = t.projeto_id AND s.id = t.situacao_id
 RETURNING t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id, t.criado_por_id,
           t.responsavel_id, t.situacao_id, t.tipo_id, t.inicio_previsto, t.prazo,
@@ -147,9 +147,9 @@ RETURNING t.id, t.numero, t.ano, t.titulo, t.descricao, t.projeto_id, t.criado_p
 
 -- consulta: UpdateSituacaoTarefa
 UPDATE tarefas
-SET situacao_id = @SituacaoID,
+SET situacao_id = :situacao_id,
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = @ID;
+WHERE id = :id;
 
 -- consulta: DeleteTarefa
 DELETE FROM tarefas WHERE id = $1;
@@ -177,7 +177,7 @@ ORDER BY u.nome;
 
 -- consulta: CreateTarefaHistorico
 INSERT INTO tarefas_historico (tarefa_id, campo, valor_anterior, valor_novo, criado_por_id, motivo)
-VALUES (@TarefaID, @Campo, @ValorAnterior, @ValorNovo, @CriadoPorID, @Motivo::text)
+VALUES (:tarefa_id, :campo, :valor_anterior, :valor_novo, :criado_por_id, CAST(:motivo AS text))
 RETURNING id, tarefa_id, campo, valor_anterior, valor_novo, criado_por_id, criado_em, atualizado_em, motivo;
 
 -- consulta: ListTarefaHistoricoByTarefa
@@ -190,7 +190,7 @@ ORDER BY h.criado_em DESC;
 
 -- consulta: CreateTarefaAnexo
 INSERT INTO tarefas_anexos (tarefa_id, uuid, nome, local, tamanho)
-VALUES (@TarefaID, @Uuid, @Nome, @Local, @Tamanho)
+VALUES (:tarefa_id, :uuid, :nome, :local, :tamanho)
 RETURNING id, tarefa_id, uuid, nome, local, tamanho,criado_em, atualizado_em;
 
 -- consulta: ListTarefaAnexosByTarefa
@@ -225,8 +225,8 @@ LEFT JOIN usuarios u_resp ON u_resp.id = t.responsavel_id
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
 JOIN tarefas_tipo tp ON tp.id = t.tipo_id
 JOIN tarefas_historico h ON h.tarefa_id = t.id
-WHERE h.criado_em BETWEEN @DataInicio AND @DataFim
-  AND (@ResponsavelID = 0 OR t.responsavel_id = @ResponsavelID)
+WHERE h.criado_em BETWEEN :data_inicio AND :data_fim
+  AND (:responsavel_id = 0 OR t.responsavel_id = :responsavel_id)
 ORDER BY t.atualizado_em DESC;
 
 -- consulta: ListSubtarefasByTarefaPai
@@ -255,20 +255,20 @@ ORDER BY t.atualizado_em DESC, t.id DESC;
 SELECT COUNT(*) AS total
 FROM projetos
 WHERE deletado_em IS NULL
-  AND criado_em BETWEEN @DataInicio AND @DataFim;
+  AND criado_em BETWEEN :data_inicio AND :data_fim;
 
 -- consulta: CountTarefasAbertasNoPeriodo
 SELECT COUNT(*) AS total
 FROM tarefas t
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
-WHERE t.criado_em BETWEEN @DataInicio AND @DataFim
+WHERE t.criado_em BETWEEN :data_inicio AND :data_fim
   AND s.encerra_tarefa = false;
 
 -- consulta: CountTarefasEncerradasNoPeriodo
 SELECT COUNT(*) AS total
 FROM tarefas t
 JOIN tarefas_situacoes s ON s.id = t.situacao_id
-WHERE t.atualizado_em BETWEEN @DataInicio AND @DataFim
+WHERE t.atualizado_em BETWEEN :data_inicio AND :data_fim
   AND s.encerra_tarefa = true;
 
 -- consulta: GetProjetoById

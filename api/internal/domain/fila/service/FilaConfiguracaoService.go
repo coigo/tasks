@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"tasks/internal/domain/fila/contratos"
+	"tasks/internal/domain/fila/model"
 
 )
 
@@ -13,15 +13,15 @@ import (
 var ErrFilaConfiguracaoInvalida = errors.New("configuracao da fila invalida")
 
 type FilaConfiguracaoService struct {
-	repository         contratos.FilaConfiguracaoRepositorio
-	situacaoRepository contratos.TarefaSituacaoRepositorio
+	repository         model.FilaConfiguracaoRepositorio
+	situacaoRepository model.TarefaSituacaoRepositorio
 }
 
-func NewFilaConfiguracaoService(repo contratos.FilaConfiguracaoRepositorio, situacaoRepo contratos.TarefaSituacaoRepositorio) *FilaConfiguracaoService {
+func NewFilaConfiguracaoService(repo model.FilaConfiguracaoRepositorio, situacaoRepo model.TarefaSituacaoRepositorio) *FilaConfiguracaoService {
 	return &FilaConfiguracaoService{repository: repo, situacaoRepository: situacaoRepo}
 }
 
-func (s *FilaConfiguracaoService) Buscar(ctx context.Context) (*contratos.Configuracao, error) {
+func (s *FilaConfiguracaoService) Buscar(ctx context.Context) (*model.FilaConfiguracao, error) {
 	cfg, err := s.repository.GetFilaConfiguracao(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao buscar configuracao da fila: %w", err)
@@ -31,7 +31,7 @@ func (s *FilaConfiguracaoService) Buscar(ctx context.Context) (*contratos.Config
 
 // Atualizar valida e persiste as situações da fila. Os três IDs são obrigatórios e distintos;
 // a situação de conclusão deve encerrar a tarefa e as demais não.
-func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, disponivelID, conclusaoID int32) (*contratos.Configuracao, error) {
+func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, disponivelID, conclusaoID int32) (*model.FilaConfiguracao, error) {
 	if emAndamentoID == disponivelID || emAndamentoID == conclusaoID || disponivelID == conclusaoID {
 		return nil, fmt.Errorf("%w: as tres situacoes devem ser distintas", ErrFilaConfiguracaoInvalida)
 	}
@@ -48,7 +48,7 @@ func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, 
 	for _, r := range regras {
 		sit, err := s.situacaoRepository.GetTarefaSituacaoById(ctx, r.id)
 		if err != nil {
-			if errors.Is(err, contratos.ErrNaoEncontrado) {
+			if errors.Is(err, model.ErrNaoEncontrado) {
 				return nil, fmt.Errorf("%w: situacao de %s nao encontrada", ErrFilaConfiguracaoInvalida, r.nome)
 			}
 			return nil, fmt.Errorf("erro ao buscar situacao de %s: %w", r.nome, err)
@@ -62,7 +62,7 @@ func (s *FilaConfiguracaoService) Atualizar(ctx context.Context, emAndamentoID, 
 	}
 
 	emAndamento, disponivel, conclusao := int(emAndamentoID), int(disponivelID), int(conclusaoID)
-	cfg, err := s.repository.UpdateFilaConfiguracao(ctx, contratos.DadosAtualizarFilaConfiguracao{
+	cfg, err := s.repository.UpdateFilaConfiguracao(ctx, model.DadosAtualizarFilaConfiguracao{
 		SituacaoEmAndamentoID: &emAndamento,
 		SituacaoDisponivelID:  &disponivel,
 		SituacaoConclusaoID:   &conclusao,

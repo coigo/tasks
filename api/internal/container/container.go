@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"tasks/internal/config"
+	"tasks/internal/database"
 	authhandler "tasks/internal/domain/auth/handler"
 	authrepository "tasks/internal/domain/auth/repository"
 	authservice "tasks/internal/domain/auth/service"
@@ -36,23 +37,25 @@ type ContainerConfig struct {
 }
 
 func New(ctx context.Context, cfg *ContainerConfig) error {
-	authDB, err := authrepository.New(cfg.Pool)
+	db := database.NovoSqlx(cfg.Pool)
+
+	authDB, err := authrepository.New(db)
 	if err != nil {
 		return fmt.Errorf("consultas de auth: %w", err)
 	}
-	usuariosDB, err := usuariorepository.New(cfg.Pool)
+	usuariosDB, err := usuariorepository.New(db)
 	if err != nil {
 		return fmt.Errorf("consultas de usuários: %w", err)
 	}
-	projetosDB, err := projetorepository.New(cfg.Pool)
+	projetosDB, err := projetorepository.New(db, cfg.Pool)
 	if err != nil {
 		return fmt.Errorf("consultas de projetos: %w", err)
 	}
-	tarefasDB, err := tarefarepository.New(cfg.Pool)
+	tarefasDB, err := tarefarepository.New(db)
 	if err != nil {
 		return fmt.Errorf("consultas de tarefas: %w", err)
 	}
-	filaDB, err := filarepository.New(cfg.Pool)
+	filaDB, err := filarepository.New(db)
 	if err != nil {
 		return fmt.Errorf("consultas da fila: %w", err)
 	}

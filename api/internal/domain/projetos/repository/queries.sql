@@ -14,9 +14,9 @@ RETURNING id, nome, criado_em, deletado_em, atualizado_em;
 
 -- consulta: UpdateProjeto
 UPDATE projetos
-SET nome = @Nome,
+SET nome = :nome,
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = @ID
+WHERE id = :id
 RETURNING id, nome, criado_em, deletado_em, atualizado_em;
 
 -- consulta: DeleteProjeto
@@ -27,9 +27,9 @@ WHERE id = $1;
 
 -- consulta: UpdateProjetoDetalhes
 UPDATE projetos
-SET detalhes = @Detalhes,
+SET detalhes = :detalhes,
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = @ID;
+WHERE id = :id;
 
 -- consulta: DeleteProjetoDetalhesChunksByProjeto
 DELETE FROM projetos_detalhes_chunks WHERE projeto_id = $1;
@@ -39,8 +39,8 @@ INSERT INTO projetos_detalhes_chunks (
     projeto_id, content, header_path, ordem, pesquisa
 )
 VALUES (
-    @ProjetoID, @Content, @HeaderPath, @Ordem,
-    to_tsvector('portuguese', @Content || ' ' || COALESCE(@HeaderPath, ''))
+    :projeto_id, :content, :header_path, :ordem,
+    to_tsvector('portuguese', :content || ' ' || COALESCE(:header_path, ''))
 )
 RETURNING id, projeto_id, content, header_path, ordem, pesquisa, criado_em, atualizado_em;
 
@@ -54,16 +54,16 @@ SET pesquisa = to_tsvector('portuguese', content || ' ' || COALESCE(header_path,
 WHERE projeto_id = $1;
 
 -- consulta: SearchProjetoDetalhesChunks
--- TODO: medida provisoria - converte espacos em operadores OR para buscar por qualquer termo.
+-- TODO, medida provisoria - converte espacos em operadores OR para buscar por qualquer termo.
 -- Reavaliar quando o parser de prompt for aprimorado.
 SELECT
     id, projeto_id, content, header_path, ordem, pesquisa, criado_em, atualizado_em,
-    ts_rank_cd(pesquisa, to_tsquery('portuguese', regexp_replace(@Prompt::text, '\s+', ' | ', 'g'))) AS rank
+    ts_rank_cd(pesquisa, to_tsquery('portuguese', regexp_replace(CAST(:prompt AS text), '\s+', ' | ', 'g'))) AS rank
 FROM projetos_detalhes_chunks
-WHERE pesquisa @@ to_tsquery('portuguese', regexp_replace(@Prompt::text, '\s+', ' | ', 'g'))
-  AND projeto_id = @ProjetoID
+WHERE pesquisa @@ to_tsquery('portuguese', regexp_replace(CAST(:prompt AS text), '\s+', ' | ', 'g'))
+  AND projeto_id = :projeto_id
 ORDER BY rank DESC
-LIMIT @Limite;
+LIMIT :limite;
 
 -- consulta: ListProjetoDetalhesChunksByProjeto
 SELECT id, projeto_id, content, header_path, ordem, pesquisa, criado_em, atualizado_em

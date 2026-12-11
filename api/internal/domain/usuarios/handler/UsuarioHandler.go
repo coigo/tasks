@@ -6,7 +6,7 @@ import (
 	authservice "tasks/internal/domain/auth/service"
 	"tasks/internal/domain/usuarios/service"
 	"tasks/internal/middleware"
-	"tasks/internal/models"
+	"tasks/internal/domain/usuarios/model"
 	"tasks/internal/utils"
 
 	"github.com/gin-gonic/gin"
@@ -145,7 +145,7 @@ func (h *UsuarioHandler) LerNotificacao(ctx *gin.Context) {
 		return
 	}
 	
-	err = h.service.LetNotificacao(ctx.Request.Context(), models.LerNotificacao{
+	err = h.service.LetNotificacao(ctx.Request.Context(), model.LerNotificacao{
 		ID: int64(id),
 		UsuarioId: usuarioId,
 	})

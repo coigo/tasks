@@ -2,22 +2,28 @@ package database
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// Banco é o subconjunto de *sqlx.DB (e *sqlx.Tx) usado pelos repositórios.
 type Banco interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-	Query(context.Context, string, ...any) (pgx.Rows, error)
+	GetContext(ctx context.Context, destino any, consulta string, args ...any) error
+	SelectContext(ctx context.Context, destino any, consulta string, args ...any) error
+	ExecContext(ctx context.Context, consulta string, args ...any) (sql.Result, error)
+	BindNamed(consulta string, arg any) (string, []any, error)
 }
 
-type BancoComCopia interface {
-	Banco
+// Copia executa COPY ... FROM STDIN, recurso que o database/sql não oferece.
+type Copia interface {
 	CopyFrom(context.Context, pgx.Identifier, []string, pgx.CopyFromSource) (int64, error)
 }
 
@@ -61,47 +67,78 @@ func (c Consultas) SQL(nome string) (string, error) {
 	return sql, nil
 }
 
-func (c Consultas) consultar(ctx context.Context, nome string, args ...any) (pgx.Rows, error) {
-	sql, err := c.SQL(nome)
+// preparar resolve a consulta pelo nome. Quando há um único argumento do tipo
+// struct (ou map), os parâmetros :nome são ligados pelas tags db; nos demais
+// casos os argumentos são posicionais ($1, $2...).
+func (c Consultas) preparar(nome string, args []any) (string, []any, error) {
+	texto, err := c.SQL(nome)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
-	return c.banco.Query(ctx, sql, args...)
+	if len(args) == 1 && usaParametrosNomeados(args[0]) {
+		return c.banco.BindNamed(texto, args[0])
+	}
+	return texto, args, nil
+}
+
+func usaParametrosNomeados(arg any) bool {
+	if arg == nil {
+		return false
+	}
+	if _, ehValor := arg.(driver.Valuer); ehValor {
+		return false
+	}
+	tipo := reflect.TypeOf(arg)
+	for tipo.Kind() == reflect.Pointer {
+		tipo = tipo.Elem()
+	}
+	switch tipo.Kind() {
+	case reflect.Map:
+		return true
+	case reflect.Struct:
+		return tipo != reflect.TypeOf(time.Time{})
+	}
+	return false
 }
 
 func (c Consultas) Executar(ctx context.Context, nome string, args ...any) error {
-	sql, err := c.SQL(nome)
+	texto, args, err := c.preparar(nome, args)
 	if err != nil {
 		return err
 	}
-	_, err = c.banco.Exec(ctx, sql, args...)
+	_, err = c.banco.ExecContext(ctx, texto, args...)
 	return err
 }
 
-func Buscar[T any](c Consultas, ctx context.Context, nome string, ler pgx.RowToFunc[T], args ...any) (T, error) {
-	var zero T
-	linhas, err := c.consultar(ctx, nome, args...)
+func Buscar[T any](c Consultas, ctx context.Context, nome string, args ...any) (T, error) {
+	var valor T
+	texto, args, err := c.preparar(nome, args)
 	if err != nil {
-		return zero, err
+		return valor, err
 	}
-	valor, err := pgx.CollectOneRow(linhas, ler)
-	if errors.Is(err, pgx.ErrNoRows) {
+	err = c.banco.GetContext(ctx, &valor, texto, args...)
+	if errors.Is(err, sql.ErrNoRows) {
+		var zero T
 		return zero, c.erroAusencia
 	}
 	return valor, err
 }
 
-func Listar[T any](c Consultas, ctx context.Context, nome string, ler pgx.RowToFunc[T], args ...any) ([]T, error) {
-	linhas, err := c.consultar(ctx, nome, args...)
+func Listar[T any](c Consultas, ctx context.Context, nome string, args ...any) ([]T, error) {
+	texto, args, err := c.preparar(nome, args)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.AppendRows([]T(nil), linhas, ler)
+	var valores []T
+	if err := c.banco.SelectContext(ctx, &valores, texto, args...); err != nil {
+		return nil, err
+	}
+	return valores, nil
 }
 
 var comandoCopia = regexp.MustCompile(`(?i)^COPY ([a-z_][a-z0-9_]*)\s*\(([a-z0-9_,\s]+)\)\s+FROM STDIN;?$`)
 
-func Copiar(ctx context.Context, banco BancoComCopia, c Consultas, nome string, origem pgx.CopyFromSource) (int64, error) {
+func Copiar(ctx context.Context, copia Copia, c Consultas, nome string, origem pgx.CopyFromSource) (int64, error) {
 	sql, err := c.SQL(nome)
 	if err != nil {
 		return 0, err
@@ -114,5 +151,5 @@ func Copiar(ctx context.Context, banco BancoComCopia, c Consultas, nome string, 
 	for i, coluna := range colunas {
 		colunas[i] = strings.TrimSpace(coluna)
 	}
-	return banco.CopyFrom(ctx, pgx.Identifier{partes[1]}, colunas, origem)
+	return copia.CopyFrom(ctx, pgx.Identifier{partes[1]}, colunas, origem)
 }

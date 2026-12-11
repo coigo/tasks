@@ -2,7 +2,7 @@
 //
 // Estes testes verificam a estrutura descrita no AGENTS.md (seção "Backend Structure"):
 //
-//	internal/domain/<dominio>/{handler,service,repository,contratos}
+//	internal/domain/<dominio>/{handler,service,repository,model}
 //
 // Eles só leem a árvore de arquivos e os imports (go/parser). Não compilam o código,
 // não precisam de banco e rodam em milissegundos.
@@ -34,10 +34,10 @@ const (
 	layerHandler    = "handler"
 	layerService    = "service"
 	layerRepository = "repository"
-	layerContratos  = "contratos"
+	layerModel      = "model"
 )
 
-var layers = []string{layerHandler, layerService, layerRepository, layerContratos}
+var layers = []string{layerHandler, layerService, layerRepository, layerModel}
 
 // Pastas permitidas em internal/. Adicionar uma nova exige aprovação do usuário.
 var allowedInternalDirs = map[string]bool{
@@ -48,20 +48,19 @@ var allowedInternalDirs = map[string]bool{
 	"domain":       true,
 	"llm":          true,
 	"middleware":   true,
-	"models":       true,
 	"static":       true,
 	"storage":      true,
 	"utils":        true,
 }
 
 // Pacotes compartilhados que nunca podem depender de um domínio.
-var sharedPackagesWithoutDomain = []string{"config", "database", "llm", "models", "storage", "utils"}
+var sharedPackagesWithoutDomain = []string{"config", "database", "llm", "storage", "utils"}
 
 var (
 	handlerFileName    = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*Handler\.go$`)
 	serviceFileName    = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*Service\.go$`)
 	repositoryFileName = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*Repository\.go$`)
-	contratoFileName   = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*\.go$`)
+	modelFileName      = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*\.go$`)
 )
 
 // ---------------------------------------------------------------------------
@@ -91,7 +90,7 @@ type sourceFile struct {
 	Pkg     string
 	Imports []string
 	Domain  string // vazio fora de internal/domain
-	Layer   string // handler, service, repository, contratos ou vazio
+	Layer   string // handler, service, repository, model ou vazio
 }
 
 // loadSources lê os .go (sem _test.go) abaixo de api/<dir> usando só os imports.
@@ -276,16 +275,16 @@ func TestFileNaming(t *testing.T) {
 					if name != "queries.sql" && !repositoryFileName.MatchString(name) {
 						v = append(v, rel+": em repository/ são permitidos <Nome>Repository.go e queries.sql")
 					}
-				case layerContratos:
-					if !contratoFileName.MatchString(name) {
-						v = append(v, rel+": em contratos/ use arquivos <Nome>.go")
+				case layerModel:
+					if !modelFileName.MatchString(name) {
+						v = append(v, rel+": em model/ use arquivos <Nome>.go")
 					}
 				}
 			}
 		}
 	}
 	report(t, "Arquivos com nome fora do padrão.",
-		"handler/: <Nome>Handler.go; service/: <Nome>Service.go; contratos/: <Nome>.go. "+
+		"handler/: <Nome>Handler.go; service/: <Nome>Service.go; model/: <Nome>.go. "+
 			"Em repository/, use <Nome>Repository.go e queries.sql.", v)
 }
 
@@ -321,15 +320,15 @@ func TestDomainImportDirection(t *testing.T) {
 				continue
 			}
 			if f.Layer == layerService && (strings.HasPrefix(imp, "github.com/jackc/pgx/") || imp == internalPath+"/database") {
-				add(f, imp, "service depende dos contratos do domínio para acessar dados")
+				add(f, imp, "service depende do model do domínio para acessar dados")
 			}
 			td, tl, ok := domainImport(imp)
 			if !ok {
 				continue
 			}
 			same := td == f.Domain
-			if tl == layerContratos && !same && f.Layer == layerRepository {
-				add(f, imp, "repository usa os contratos do próprio domínio")
+			if tl == layerModel && !same && f.Layer == layerRepository {
+				add(f, imp, "repository usa o model do próprio domínio")
 			}
 			switch f.Layer {
 			case layerHandler:
@@ -344,7 +343,7 @@ func TestDomainImportDirection(t *testing.T) {
 					add(f, imp, "service não depende de handler")
 				}
 				if tl == layerRepository {
-					add(f, imp, "service depende das interfaces em contratos/")
+					add(f, imp, "service depende das interfaces em model/")
 				}
 			case layerRepository:
 				if tl == layerHandler || tl == layerService {
@@ -357,7 +356,7 @@ func TestDomainImportDirection(t *testing.T) {
 		}
 	}
 	report(t, "Dependência entre camadas/domínios proibida.",
-		"handlers usam services e contratos. Services dependem de contratos e o container injeta os repositórios.", v)
+		"handlers usam services e model. Services dependem de model e o container injeta os repositórios.", v)
 }
 
 func TestSharedPackagesDirection(t *testing.T) {
@@ -399,7 +398,7 @@ func TestLayerPurity(t *testing.T) {
 	forbidden := []string{"github.com/gin-gonic/gin", "net/http", internalPath + "/middleware"}
 	var v []string
 	for _, f := range domainFiles(t, root) {
-		if f.Layer != layerService && f.Layer != layerRepository && f.Layer != layerContratos {
+		if f.Layer != layerService && f.Layer != layerRepository && f.Layer != layerModel {
 			continue
 		}
 		for _, imp := range f.Imports {
@@ -408,14 +407,14 @@ func TestLayerPurity(t *testing.T) {
 			}
 		}
 	}
-	report(t, "service, repository ou contratos acoplados a HTTP.",
+	report(t, "service, repository ou model acoplados a HTTP.",
 		"gin, net/http e middleware pertencem ao handler.", v)
 }
 
-func TestContratosIndependentesDaInfraestrutura(t *testing.T) {
+func TestModelIndependenteDaInfraestrutura(t *testing.T) {
 	var v []string
 	for _, f := range domainFiles(t, apiRoot(t)) {
-		if f.Layer != layerContratos {
+		if f.Layer != layerModel {
 			continue
 		}
 		for _, imp := range f.Imports {
@@ -424,8 +423,8 @@ func TestContratosIndependentesDaInfraestrutura(t *testing.T) {
 			}
 		}
 	}
-	report(t, "Contratos acoplados a outras camadas ou ao banco de dados.",
-		"declare os tipos do domínio em contratos/ e converta os tipos de persistência em repository/.", v)
+	report(t, "Model acoplado a outras camadas ou ao banco de dados.",
+		"declare os tipos do domínio em model/ e converta os tipos de persistência em repository/.", v)
 }
 
 // ---------------------------------------------------------------------------

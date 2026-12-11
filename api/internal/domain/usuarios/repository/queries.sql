@@ -12,16 +12,16 @@ ORDER BY nome;
 
 -- consulta: CreateUsuario
 INSERT INTO usuarios (nome, usuario, senha)
-VALUES (@Nome, @Usuario, @Senha)
+VALUES (:nome, :usuario, :senha)
 RETURNING id, nome, usuario, criado_em, atualizado_em;
 
 -- consulta: UpdateUsuario
 UPDATE usuarios
-SET nome = @Nome,
-    usuario = @Usuario,
-    senha = COALESCE(NULLIF(@Senha, ''), senha),
+SET nome = :nome,
+    usuario = :usuario,
+    senha = COALESCE(NULLIF(:senha, ''), senha),
     atualizado_em = CURRENT_TIMESTAMP
-WHERE id = @ID
+WHERE id = :id
 RETURNING id, nome, usuario, criado_em, atualizado_em;
 
 -- consulta: DeleteUsuario
@@ -29,8 +29,8 @@ DELETE FROM usuarios WHERE id = $1;
 
 -- consulta: UpdateUsuarioNotificacoes
 UPDATE usuarios
-SET notificacoes = @Notificacoes
-WHERE id = @ID;
+SET notificacoes = :notificacoes
+WHERE id = :id;
 
 -- consulta: ListNotificacoes
 SELECT notificacoes

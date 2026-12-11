@@ -13,7 +13,7 @@ import (
 	authservice "tasks/internal/domain/auth/service"
 	filaservice "tasks/internal/domain/fila/service"
 	projetoservice "tasks/internal/domain/projetos/service"
-	tarefacontratos "tasks/internal/domain/tarefas/contratos"
+	tarefamodel "tasks/internal/domain/tarefas/model"
 	tarefaservice "tasks/internal/domain/tarefas/service"
 
 	"tasks/internal/utils"
@@ -209,7 +209,7 @@ func (h *ToolHandler) buscarTarefa(ctx context.Context, req *mcp.CallToolRequest
 	}
 	t, err := h.tarefaService.BuscarPorId(ctx, in.ID)
 	if err != nil {
-		if errors.Is(err, tarefacontratos.ErrNaoEncontrado) {
+		if errors.Is(err, tarefamodel.ErrNaoEncontrado) {
 			err = utils.ErrTarefaNaoEncontrada
 		}
 		return nil, ToolTarefa{}, erroTool(err)

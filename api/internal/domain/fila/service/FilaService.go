@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"tasks/internal/domain/fila/contratos"
+	"tasks/internal/domain/fila/model"
 	tarefaservice "tasks/internal/domain/tarefas/service"
 	"tasks/internal/utils"
 	"time"
@@ -24,22 +24,22 @@ const (
 // As dependências de histórico e usuário já estão presentes para as operações
 // Assumir/Devolver/Concluir (tarefa 3.3).
 type FilaService struct {
-	tarefaRepository   contratos.TarefaRepositorio
-	configRepository   contratos.FilaConfiguracaoRepositorio
-	situacaoRepository contratos.TarefaSituacaoRepositorio
-	tipoRepository     contratos.TarefaTipoRepositorio
-	projetoRepository  contratos.ProjetoRepositorio
-	usuarioRepository  contratos.UsuarioRepositorio
+	tarefaRepository   model.TarefaRepositorio
+	configRepository   model.FilaConfiguracaoRepositorio
+	situacaoRepository model.TarefaSituacaoRepositorio
+	tipoRepository     model.TarefaTipoRepositorio
+	projetoRepository  model.ProjetoRepositorio
+	usuarioRepository  model.UsuarioRepositorio
 	historicoService   *tarefaservice.TarefaHistoricoService
 }
 
 func NewFilaService(
-	tarefaRepo contratos.TarefaRepositorio,
-	configRepo contratos.FilaConfiguracaoRepositorio,
-	situacaoRepo contratos.TarefaSituacaoRepositorio,
-	tipoRepo contratos.TarefaTipoRepositorio,
-	projetoRepo contratos.ProjetoRepositorio,
-	usuarioRepo contratos.UsuarioRepositorio,
+	tarefaRepo model.TarefaRepositorio,
+	configRepo model.FilaConfiguracaoRepositorio,
+	situacaoRepo model.TarefaSituacaoRepositorio,
+	tipoRepo model.TarefaTipoRepositorio,
+	projetoRepo model.ProjetoRepositorio,
+	usuarioRepo model.UsuarioRepositorio,
 	historico *tarefaservice.TarefaHistoricoService,
 ) *FilaService {
 	return &FilaService{
@@ -115,7 +115,7 @@ func normalizarOrdenacao(ordenarPor string) (string, error) {
 
 // Listar retorna as tarefas disponíveis. ordenarPor vazio equivale a "prioridade";
 // projetoID <= 0 significa sem filtro de projeto. Inclui também as tarefas já atribuídas a usuarioID.
-func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]contratos.TarefaDisponivel, error) {
+func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]model.TarefaDetalhada, error) {
 	ordenarPor, err := normalizarOrdenacao(ordenarPor)
 	if err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor st
 		return nil, err
 	}
 
-	tarefas, err := s.tarefaRepository.ListFilaTarefas(ctx, contratos.DadosListarFilaTarefas{
+	tarefas, err := s.tarefaRepository.ListFilaTarefas(ctx, model.DadosListarFilaTarefas{
 		SituacaoDisponivelID: int(cfg.DisponivelID),
 		ProjetoID:            ptrProjeto(projetoID),
 		OrdenarPor:           ordenarPor,
@@ -140,7 +140,7 @@ func (s *FilaService) Listar(ctx context.Context, projetoID int32, ordenarPor st
 
 // ListarDeOutros retorna, somente para consulta, as tarefas em andamento de outros usuários.
 // Mesmos parâmetros de Listar.
-func (s *FilaService) ListarDeOutros(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]contratos.TarefaDeOutroUsuario, error) {
+func (s *FilaService) ListarDeOutros(ctx context.Context, projetoID int32, ordenarPor string, usuarioID int32) ([]model.TarefaDetalhada, error) {
 	ordenarPor, err := normalizarOrdenacao(ordenarPor)
 	if err != nil {
 		return nil, err
@@ -151,7 +151,7 @@ func (s *FilaService) ListarDeOutros(ctx context.Context, projetoID int32, orden
 		return nil, err
 	}
 
-	tarefas, err := s.tarefaRepository.ListFilaTarefasDeOutros(ctx, contratos.DadosListarFilaTarefasDeOutros{
+	tarefas, err := s.tarefaRepository.ListFilaTarefasDeOutros(ctx, model.DadosListarFilaTarefasDeOutros{
 		UsuarioID:             int(usuarioID),
 		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 		ProjetoID:             ptrProjeto(projetoID),
@@ -164,12 +164,12 @@ func (s *FilaService) ListarDeOutros(ctx context.Context, projetoID int32, orden
 }
 
 // TarefasAtuais retorna as tarefas em andamento do usuário, da mais antiga para a mais recente (nunca nil).
-func (s *FilaService) TarefasAtuais(ctx context.Context, usuarioID int32) ([]contratos.TarefaAtual, error) {
+func (s *FilaService) TarefasAtuais(ctx context.Context, usuarioID int32) ([]model.TarefaDetalhada, error) {
 	cfg, err := s.carregarConfiguracao(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tarefas, err := s.tarefaRepository.ListTarefasAtuaisDoUsuario(ctx, contratos.DadosListarTarefasAtuaisDoUsuario{
+	tarefas, err := s.tarefaRepository.ListTarefasAtuaisDoUsuario(ctx, model.DadosListarTarefasAtuaisDoUsuario{
 		UsuarioID:             int(usuarioID),
 		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 	})
@@ -177,18 +177,18 @@ func (s *FilaService) TarefasAtuais(ctx context.Context, usuarioID int32) ([]con
 		return nil, fmt.Errorf("erro ao buscar tarefas atuais: %w", err)
 	}
 	if tarefas == nil {
-		tarefas = []contratos.TarefaAtual{}
+		tarefas = []model.TarefaDetalhada{}
 	}
 	return tarefas, nil
 }
 
 // HistoricoHoje retorna as tarefas concluídas hoje pelo usuário (nunca nil).
-func (s *FilaService) HistoricoHoje(ctx context.Context, usuarioID int32) ([]contratos.ConclusaoHoje, error) {
+func (s *FilaService) HistoricoHoje(ctx context.Context, usuarioID int32) ([]model.ConclusaoHoje, error) {
 	cfg, err := s.carregarConfiguracao(ctx)
 	if err != nil {
 		return nil, err
 	}
-	itens, err := s.tarefaRepository.ListHistoricoConclusoesHoje(ctx, contratos.DadosListarHistoricoConclusoesHoje{
+	itens, err := s.tarefaRepository.ListHistoricoConclusoesHoje(ctx, model.DadosListarHistoricoConclusoesHoje{
 		UsuarioID:           int(usuarioID),
 		SituacaoConclusaoID: int(cfg.ConclusaoID),
 	})
@@ -196,7 +196,7 @@ func (s *FilaService) HistoricoHoje(ctx context.Context, usuarioID int32) ([]con
 		return nil, fmt.Errorf("erro ao listar historico de conclusoes: %w", err)
 	}
 	if itens == nil {
-		itens = []contratos.ConclusaoHoje{}
+		itens = []model.ConclusaoHoje{}
 	}
 	return itens, nil
 }
@@ -205,7 +205,7 @@ func (s *FilaService) HistoricoHoje(ctx context.Context, usuarioID int32) ([]con
 // Exige título não vazio (após trim) e projeto. Como tipo_id é NOT NULL e a
 // criação rápida não o solicita, usa-se o primeiro tipo cadastrado (menor id,
 // conforme a ordenação de ListTarefaTipos); sem nenhum tipo, retorna erro claro.
-func (s *FilaService) CriarRapida(ctx context.Context, titulo string, projetoID int32, opcionais CriarRapidaOpcionais, criadoPorID int32) (*contratos.TarefaRapida, error) {
+func (s *FilaService) CriarRapida(ctx context.Context, titulo string, projetoID int32, opcionais CriarRapidaOpcionais, criadoPorID int32) (*model.Tarefa, error) {
 	titulo = strings.TrimSpace(titulo)
 	if titulo == "" {
 		return nil, fmt.Errorf("%w: titulo e obrigatorio", utils.ErrParametroInvalido)
@@ -229,7 +229,7 @@ func (s *FilaService) CriarRapida(ctx context.Context, titulo string, projetoID 
 
 	projeto, err := s.projetoRepository.GetProjetoById(ctx, projetoID)
 	if err != nil {
-		if errors.Is(err, contratos.ErrNaoEncontrado) {
+		if errors.Is(err, model.ErrNaoEncontrado) {
 			return nil, fmt.Errorf("%w: projeto nao encontrado", utils.ErrParametroInvalido)
 		}
 		return nil, fmt.Errorf("erro ao buscar projeto: %w", err)
@@ -263,7 +263,7 @@ func (s *FilaService) CriarRapida(ctx context.Context, titulo string, projetoID 
 		utils.ClearHtml(descricao),
 	)
 
-	tarefa, err := s.tarefaRepository.CreateTarefaRapida(ctx, contratos.DadosCriarTarefaRapida{
+	tarefa, err := s.tarefaRepository.CreateTarefaRapida(ctx, model.DadosCriarTarefaRapida{
 		Numero:               maxNumero + 1,
 		Ano:                  ano,
 		Titulo:               titulo,
@@ -300,26 +300,26 @@ func (s *FilaService) registrarMudancaSituacao(ctx context.Context, tarefaID, us
 }
 
 // Assumir atribui atomicamente uma tarefa disponível ao usuário. O usuário pode ter várias tarefas em andamento.
-func (s *FilaService) Assumir(ctx context.Context, tarefaID, usuarioID int32) (*contratos.ResultadoAssumirTarefa, error) {
+func (s *FilaService) Assumir(ctx context.Context, tarefaID, usuarioID int32) (*model.Tarefa, error) {
 	cfg, err := s.carregarConfiguracao(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	tarefa, err := s.tarefaRepository.AssumirTarefa(ctx, contratos.DadosAssumirTarefa{
+	tarefa, err := s.tarefaRepository.AssumirTarefa(ctx, model.DadosAssumirTarefa{
 		UsuarioID:             int(usuarioID),
 		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 		ID:                    tarefaID,
 		SituacaoDisponivelID:  int(cfg.DisponivelID),
 	})
 	if err != nil {
-		if !errors.Is(err, contratos.ErrNaoEncontrado) {
+		if !errors.Is(err, model.ErrNaoEncontrado) {
 			return nil, fmt.Errorf("erro ao assumir tarefa: %w", err)
 		}
 		// Diagnóstico apenas para compor o erro; a decisão já foi tomada no UPDATE.
 		existente, errLeitura := s.tarefaRepository.GetTarefaById(ctx, tarefaID)
 		if errLeitura != nil {
-			if errors.Is(errLeitura, contratos.ErrNaoEncontrado) {
+			if errors.Is(errLeitura, model.ErrNaoEncontrado) {
 				return nil, utils.ErrTarefaNaoEncontrada
 			}
 			return nil, fmt.Errorf("erro ao diagnosticar tarefa: %w", errLeitura)
@@ -338,7 +338,7 @@ func (s *FilaService) Assumir(ctx context.Context, tarefaID, usuarioID int32) (*
 func (s *FilaService) diagnosticarPosse(ctx context.Context, tarefaID, usuarioID int32) error {
 	existente, err := s.tarefaRepository.GetTarefaById(ctx, tarefaID)
 	if err != nil {
-		if errors.Is(err, contratos.ErrNaoEncontrado) {
+		if errors.Is(err, model.ErrNaoEncontrado) {
 			return utils.ErrTarefaNaoEncontrada
 		}
 		return fmt.Errorf("erro ao diagnosticar tarefa: %w", err)
@@ -357,20 +357,20 @@ func (s *FilaService) diagnosticarPosse(ctx context.Context, tarefaID, usuarioID
 }
 
 // Devolver remove o responsável e devolve a tarefa à fila. motivo é opcional.
-func (s *FilaService) Devolver(ctx context.Context, tarefaID, usuarioID int32, motivo *string) (*contratos.ResultadoDevolverTarefa, error) {
+func (s *FilaService) Devolver(ctx context.Context, tarefaID, usuarioID int32, motivo *string) (*model.Tarefa, error) {
 	cfg, err := s.carregarConfiguracao(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	tarefa, err := s.tarefaRepository.DevolverTarefa(ctx, contratos.DadosDevolverTarefa{
+	tarefa, err := s.tarefaRepository.DevolverTarefa(ctx, model.DadosDevolverTarefa{
 		SituacaoDisponivelID:  int(cfg.DisponivelID),
 		ID:                    tarefaID,
 		UsuarioID:             int(usuarioID),
 		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 	})
 	if err != nil {
-		if !errors.Is(err, contratos.ErrNaoEncontrado) {
+		if !errors.Is(err, model.ErrNaoEncontrado) {
 			return nil, fmt.Errorf("erro ao devolver tarefa: %w", err)
 		}
 		return nil, s.diagnosticarPosse(ctx, tarefaID, usuarioID)
@@ -387,24 +387,24 @@ func (s *FilaService) Devolver(ctx context.Context, tarefaID, usuarioID int32, m
 }
 
 // Concluir move a tarefa em andamento do usuário para a situação de conclusão.
-func (s *FilaService) Concluir(ctx context.Context, tarefaID, usuarioID int32) (*contratos.ResultadoConcluirTarefa, error) {
+func (s *FilaService) Concluir(ctx context.Context, tarefaID, usuarioID int32) (*model.Tarefa, error) {
 	return s.ConcluirComResumo(ctx, tarefaID, usuarioID, "")
 }
 
-func (s *FilaService) ConcluirComResumo(ctx context.Context, tarefaID, usuarioID int32, resumo string) (*contratos.ResultadoConcluirTarefa, error) {
+func (s *FilaService) ConcluirComResumo(ctx context.Context, tarefaID, usuarioID int32, resumo string) (*model.Tarefa, error) {
 	cfg, err := s.carregarConfiguracao(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	tarefa, err := s.tarefaRepository.ConcluirTarefa(ctx, contratos.DadosConcluirTarefa{
+	tarefa, err := s.tarefaRepository.ConcluirTarefa(ctx, model.DadosConcluirTarefa{
 		SituacaoConclusaoID:   int(cfg.ConclusaoID),
 		ID:                    tarefaID,
 		UsuarioID:             int(usuarioID),
 		SituacaoEmAndamentoID: int(cfg.EmAndamentoID),
 	})
 	if err != nil {
-		if !errors.Is(err, contratos.ErrNaoEncontrado) {
+		if !errors.Is(err, model.ErrNaoEncontrado) {
 			return nil, fmt.Errorf("erro ao concluir tarefa: %w", err)
 		}
 		return nil, s.diagnosticarPosse(ctx, tarefaID, usuarioID)

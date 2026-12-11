@@ -5,9 +5,7 @@ import (
 	_ "embed"
 
 	"tasks/internal/database"
-	"tasks/internal/domain/auth/contratos"
-
-	"github.com/jackc/pgx/v5"
+	"tasks/internal/domain/auth/model"
 )
 
 //go:embed queries.sql
@@ -18,21 +16,21 @@ type Repositorio struct {
 }
 
 var (
-	_ contratos.UsuarioRepositorio = (*Repositorio)(nil)
+	_ model.UsuarioRepositorio = (*Repositorio)(nil)
 )
 
 func New(banco database.Banco) (*Repositorio, error) {
-	consultas, err := database.NewConsultas(banco, consultasSQL, contratos.ErrNaoEncontrado)
+	consultas, err := database.NewConsultas(banco, consultasSQL, model.ErrNaoEncontrado)
 	if err != nil {
 		return nil, err
 	}
 	return &Repositorio{consultas: consultas}, nil
 }
 
-func (r *Repositorio) GetUsuarioByUsuario(ctx context.Context, usuario string) (contratos.CredenciaisUsuario, error) {
-	return database.Buscar(r.consultas, ctx, "GetUsuarioByUsuario", pgx.RowToStructByPos[contratos.CredenciaisUsuario], usuario)
+func (r *Repositorio) GetUsuarioByUsuario(ctx context.Context, usuario string) (model.Usuario, error) {
+	return database.Buscar[model.Usuario](r.consultas, ctx, "GetUsuarioByUsuario", usuario)
 }
 
-func (r *Repositorio) GetUsuarioById(ctx context.Context, id int32) (contratos.UsuarioAutenticado, error) {
-	return database.Buscar(r.consultas, ctx, "GetUsuarioById", pgx.RowToStructByPos[contratos.UsuarioAutenticado], id)
+func (r *Repositorio) GetUsuarioById(ctx context.Context, id int32) (model.Usuario, error) {
+	return database.Buscar[model.Usuario](r.consultas, ctx, "GetUsuarioById", id)
 }
