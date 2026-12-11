@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '../Button';
-import { DescricaoHtml } from './DescricaoHtml';
+import { DescricaoHtml } from '../DescricaoHtml';
 import {
   COR_PRIORIDADE,
   ROTULO_COMPLEXIDADE,

@@ -146,7 +146,7 @@ type tarefaIDEntrada struct {
 type criarTarefaEntrada struct {
 	Titulo       string `json:"titulo" jsonschema:"titulo curto e objetivo (ate 255 caracteres)"`
 	ProjetoID    int32  `json:"projetoId" jsonschema:"id do projeto (use listar_projetos)"`
-	Descricao    string `json:"descricao,omitempty" jsonschema:"texto puro com o que deve ser feito e o criterio de pronto; linha em branco separa paragrafos"`
+	Descricao    string `json:"descricao,omitempty" jsonschema:"fragmento HTML com o que deve ser feito e o critério de pronto"`
 	Prioridade   string `json:"prioridade,omitempty" jsonschema:"baixa, media (padrao) ou alta"`
 	Complexidade string `json:"complexidade,omitempty" jsonschema:"baixa, media ou alta"`
 }
@@ -154,7 +154,7 @@ type criarTarefaEntrada struct {
 type atualizarTarefaEntrada struct {
 	ID           int32  `json:"id" jsonschema:"id da tarefa"`
 	Titulo       string `json:"titulo,omitempty" jsonschema:"novo titulo; omita para manter"`
-	Descricao    string `json:"descricao,omitempty" jsonschema:"nova descricao em texto puro (substitui a atual); omita para manter"`
+	Descricao    string `json:"descricao,omitempty" jsonschema:"nova descrição como fragmento HTML (substitui a atual). Omita para manter"`
 	Prioridade   string `json:"prioridade,omitempty" jsonschema:"baixa, media ou alta; omita para manter"`
 	Complexidade string `json:"complexidade,omitempty" jsonschema:"baixa, media ou alta; omita para manter"`
 }
@@ -250,7 +250,7 @@ func (h *ToolHandler) criarTarefa(ctx context.Context, req *mcp.CallToolRequest,
 	}
 	complexidade := strings.TrimSpace(in.Complexidade)
 	res, err := h.filaService.CriarRapida(ctx, titulo, in.ProjetoID, filaservice.CriarRapidaOpcionais{
-		Descricao: utils.TextoParaHtml(in.Descricao), Prioridade: &prioridade, Complexidade: &complexidade,
+		Descricao: utils.NormalizarDescricaoHtml(in.Descricao), Prioridade: &prioridade, Complexidade: &complexidade,
 	}, uid)
 	if err != nil {
 		return nil, ToolResultado{}, erroTool(err)
@@ -347,7 +347,9 @@ func (h *ToolHandler) novoServidor() *mcp.Server {
 		Instructions: "Gerenciador de tarefas em fila. Fluxo: listar_tarefas (disponiveis) -> buscar_tarefa -> " +
 			"assumir_tarefa -> executar o trabalho -> concluir_tarefa com um resumo. " +
 			"Se nao for possivel concluir, use devolver_tarefa com o motivo. " +
-			"Para registrar trabalho novo, use listar_projetos e criar_tarefa.",
+			"Para registrar trabalho novo, use listar_projetos e criar_tarefa. " +
+			"Ao criar ou atualizar uma tarefa, envie o campo descricao como um fragmento HTML. " +
+			"Use <p> para parágrafos, <br> para quebras de linha e <ul> com <li> para listas.",
 	})
 
 	somenteLeitura := &mcp.ToolAnnotations{ReadOnlyHint: true}

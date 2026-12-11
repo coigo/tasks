@@ -10,6 +10,7 @@ import { TarefaFormFields } from '../components/TarefaFormFields';
 import { Tabs, TabPanel } from '../components/Tabs';
 import { AnexosTemp } from '../components/AnexosTemp';
 import { HistoricoAlteracoes } from '../components/HistoricoAlteracoes';
+import { DescricaoHtml } from '../components/DescricaoHtml';
 import { useMutate } from '../hooks/useApi';
 import { useTarefaOpcoes } from '../hooks/useTarefaOpcoes';
 import { tarefaSchema, type TarefaFormData, buildTarefaPayload } from '../schemas/tarefa';
@@ -343,10 +344,12 @@ export function TarefaDetail() {
                 </div>
               </dl>
               {tarefa?.descricao && (
-                <div className="mt-6 border-t-gray-300 border-t pt-6">
+                <dl className="mt-6 border-t-gray-300 border-t pt-6">
                   <dt className="text-sm font-medium text-gray-500">Detalhes</dt>
-                  <dd className="mt-2 text-sm text-gray-900 prose" dangerouslySetInnerHTML={{ __html: tarefa.descricao }} />
-                </div>
+                  <dd className="mt-2 text-sm text-gray-900">
+                    <DescricaoHtml html={tarefa.descricao} />
+                  </dd>
+                </dl>
               )}
             </Card>
           )}

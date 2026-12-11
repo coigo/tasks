@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../Button';
-import { DescricaoHtml } from './DescricaoHtml';
+import { DescricaoHtml } from '../DescricaoHtml';
 import { useTempoDecorrido } from '../../hooks/useTempoDecorrido';
 import type { TarefaAtualView } from '../../schemas/fila';
 import { formatarPrazo } from '../../utils/fila';

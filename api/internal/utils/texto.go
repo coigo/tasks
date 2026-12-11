@@ -9,10 +9,20 @@ import (
 )
 
 var (
-	reQuebraBloco   = regexp.MustCompile(`(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr)>`)
-	reLinhasVazias  = regexp.MustCompile(`\n{3,}`)
-	reEspacosLinhas = regexp.MustCompile(`[ \t]+`)
+	reTagHtml             = regexp.MustCompile(`(?i)<[a-z][a-z0-9:-]*(?:\s|/?>)`)
+	reQuebraBloco         = regexp.MustCompile(`(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr)>`)
+	reLinhasVazias        = regexp.MustCompile(`\n{3,}`)
+	reEspacosLinhas       = regexp.MustCompile(`[ \t]+`)
+	politicaDescricaoHtml = bluemonday.UGCPolicy()
 )
+
+// NormalizarDescricaoHtml sanitiza fragmentos HTML e converte descrições em texto puro.
+func NormalizarDescricaoHtml(descricao string) string {
+	if reTagHtml.MatchString(descricao) {
+		return strings.TrimSpace(politicaDescricaoHtml.Sanitize(descricao))
+	}
+	return TextoParaHtml(descricao)
+}
 
 // TextoParaHtml converte texto puro em HTML seguro para o campo de descrição, que a
 // interface renderiza como HTML. Escapa o conteúdo; linhas em branco separam parágrafos

@@ -18,12 +18,12 @@ export function DescricaoHtml({ html, className = '' }: DescricaoHtmlProps) {
 
   // Texto simples: preserva quebras de linha sem interpretar marcação.
   if (!ehHtml) {
-    return <p className={`whitespace-pre-wrap break-words ${className}`}>{html}</p>;
+    return <p className={`whitespace-pre-wrap wrap-anywhere ${className}`}>{html}</p>;
   }
 
   return (
     <div
-      className={`prose break-words ${className}`}
+      className={`prose whitespace-pre-line wrap-anywhere [&_pre]:whitespace-pre-wrap ${className}`}
       dangerouslySetInnerHTML={{ __html: limpo }}
     />
   );

@@ -24,7 +24,7 @@ func (s *TarefaService) AtualizarComoAgente(ctx context.Context, id, usuarioID i
 		ID:           id,
 		UsuarioID:    usuarioID,
 		Titulo:       ptrNaoVazio(titulo),
-		Descricao:    ptrNaoVazio(utils.TextoParaHtml(descricao)),
+		Descricao:    ptrNaoVazio(utils.NormalizarDescricaoHtml(descricao)),
 		Prioridade:   ptrNaoVazio(strings.TrimSpace(prioridade)),
 		Complexidade: ptrNaoVazio(strings.TrimSpace(complexidade)),
 	}
