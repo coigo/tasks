@@ -29,6 +29,7 @@ func NewUsuarioHandler(cfg UsuarioHandlerConfig) *UsuarioHandler {
 
 	group.GET("", handler.Listar)
 	group.POST("", handler.Criar)
+	group.GET("/eu", handler.BuscarAtual)
 	group.GET("/:id", handler.BuscarPorId)
 	group.PUT("/:id", handler.Atualizar)
 	group.DELETE("/:id", handler.Remover)
@@ -67,7 +68,15 @@ func (h *UsuarioHandler) BuscarPorId(ctx *gin.Context) {
 		return
 	}
 
-	usuario, err := h.service.BuscarPorId(ctx.Request.Context(), int32(id))
+	h.buscarUsuario(ctx, int32(id))
+}
+
+func (h *UsuarioHandler) BuscarAtual(ctx *gin.Context) {
+	h.buscarUsuario(ctx, middleware.GetUsuarioID(ctx))
+}
+
+func (h *UsuarioHandler) buscarUsuario(ctx *gin.Context, id int32) {
+	usuario, err := h.service.BuscarPorId(ctx.Request.Context(), id)
 	if err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"message": err.Error()})
 		return

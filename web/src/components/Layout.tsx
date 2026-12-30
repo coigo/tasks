@@ -11,13 +11,25 @@ import {
   Menu,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import api from '../services/api';
 import { NotificationBell } from './NotificationBell';
 
 export function Layout() {
   const { logout } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [primeiroNome, setPrimeiroNome] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    api.get<{ nome: string }>('/usuarios/eu', { signal: controller.signal })
+      .then(({ data }) => setPrimeiroNome(data.nome.trim().split(/\s+/, 1)[0]))
+      .catch(() => undefined);
+
+    return () => controller.abort();
+  }, []);
 
   const menuItems = [
     { path: '/', label: 'Início', icon: LayoutDashboard },
@@ -41,7 +53,7 @@ export function Layout() {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-gray-200 h-12 flex items-center justify-between px-4 lg:px-5 sticky top-0 z-20">
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="lg:hidden p-1.5 hover:bg-gray-100 rounded-md"
@@ -50,7 +62,12 @@ export function Layout() {
           </button>
           <h1 className="text-sm font-semibold text-gray-900">Task Manager</h1>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
+          {primeiroNome && (
+            <span className="truncate px-2 text-sm font-medium text-gray-700" title={primeiroNome}>
+              {primeiroNome}
+            </span>
+          )}
           <NotificationBell />
           <button
             onClick={logout}
