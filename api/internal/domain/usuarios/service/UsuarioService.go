@@ -204,7 +204,7 @@ func (s *UsuarioService) NotificarUsuario(ctx context.Context, notificacao model
 
 	notificacoes = append(novaNotificacao, notificacoes...)
 	if len(notificacoes) > 20 {
-		notificacoes = notificacoes[:16]
+		notificacoes = notificacoes[:20]
 	} 
 	notificacoesFormat, err := json.Marshal(notificacoes)
 
